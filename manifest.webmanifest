@@ -1,0 +1,1 @@
+{"name":"ZENDO","short_name":"ZENDO","description":"Vendez. Suivez. Maîtrisez.","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#071321","theme_color":"#0A2038","lang":"fr","icons":[{"src":"zendo-icon.png","sizes":"192x192","type":"image/png"},{"src":"zendo-icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
