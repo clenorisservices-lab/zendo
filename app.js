@@ -10,6 +10,8 @@ const isToday=t=>t>=day0(),hm=t=>new Date(t).toLocaleTimeString('fr-FR',{hour:'2
 const uuid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,q=>{const r=Math.random()*16|0;return(q==='x'?r:(r&3|8)).toString(16)})),uid=()=>uuid(),sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const dateStr=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const wa=(t,p)=>'https://wa.me/'+(p?'237'+p.replace(/\D/g,''):'')+'?text='+encodeURIComponent(t);
+const pdf=(title,text)=>{const w=window.open('','_blank');if(!w)return false;const e=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;'),body=e(text).replace(/\*([^*\n]+)\*/g,'<b>$1</b>').replace(/_([^_\n]+)_/g,'<i>$1</i>').replace(/\n/g,'<br>');
+ w.document.write('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(title)+'</title><style>@page{margin:12mm}body{font:15px/1.6 system-ui,sans-serif;color:#111;margin:0;padding:16px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#0A1A2E;color:#fff;padding:12px 16px;border-radius:10px;border-bottom:4px solid #FF7A00;margin-bottom:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}img{height:44px}h1{font-size:17px;margin:0}.m{color:#C5D2E4;font-size:13px}main{border:1px solid #bbb;border-radius:10px;padding:16px}button{margin-top:14px;padding:12px 18px;font-size:16px;background:#2F7BF0;color:#fff;border:0;border-radius:8px}@media print{button{display:none}}</style><header><img src="'+LOGO+'"><div style="text-align:right"><h1>'+e(title)+'</h1><div class="m">'+dateStr+'</div></div></header><main>'+body+'</main><button onclick="print()">Enregistrer en PDF / Imprimer</button>');w.document.close();setTimeout(()=>{try{w.focus();w.print()}catch(_){}},500);return true};
 const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(_){}a.remove()}ok('Copié dans le presse-papiers')};
 const P={home:'M3 11l9-8 9 8v10h-6v-7H9v7H3z',ops:'M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',cash:'M3 7h18v12H3zM3 7l3-4h12l3 4M16 13h2',box:'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',debt:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',grid:'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',store:'M3 9l1-5h16l1 5M4 9v11h16V9M9 20v-6h6v6',tune:'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4',bell:'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0'};
 const Ic=({n,s=22})=>h`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d=${P[n]}/></svg>`;
@@ -22,7 +24,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='1.8 (21/12/2026)';
+const VER='2.0 (22/12/2026)';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -51,7 +53,7 @@ function diffOps(sid,a,b){const ops=[],aT=new Set(a.tx.map(x=>x.id)),nt=b.tx.fil
  b.tx.forEach(x=>{const o=a.tx.find(y=>y.id===x.id);if(o&&!o.verified&&x.verified)ops.push({k:'tx_verify',id:x.id})});
  b.accts.forEach(x=>{const o=a.accts.find(y=>y.id===x.id);if(!o)ops.push({k:'acct_new',row:{id:x.id,shop_id:sid,operator:x.op,number:x.num,active:x.on}});else if(o.on!==x.on||o.num!==x.num)ops.push({k:'acct_upd',id:x.id,patch:{active:x.on,number:x.num}})});
  if(a.set.reqPhone!==b.set.reqPhone||a.set.reqRef!==b.set.reqRef||a.fond!==b.fond||a.goal!==b.goal)ops.push({k:'settings',args:{sid,req_phone:b.set.reqPhone,req_ref:b.set.reqRef,opening:b.fond,goal:b.goal}});
- if(b.counted!=null&&a.counted!==b.counted)ops.push({k:'closure',row:{shop_id:sid,expected_cash:cashBal(b),counted_cash:b.counted,report:''}});
+ if(b.counted!=null&&a.counted!==b.counted)ops.push({k:'closure',row:{shop_id:sid,expected_cash:cashBal(b),counted_cash:b.counted,report:''}});if(a.counted!=null&&b.counted==null)ops.push({k:'reopen',sid});
  return ops}
 const csvCell=v=>{v=v==null?'':String(v);return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 const KL={sale:'Vente',expense:'Dépense',cash_in:'Entrée de caisse',cash_out:'Sortie de caisse',owner_draw:'Retrait du patron',debt_in:'Règlement client',debt_out:'Paiement fournisseur'};
@@ -104,7 +106,8 @@ function makeApi(){
    case'acct_new':await up('payment_accounts',op.row);break;
    case'acct_upd':await must(sb.from('payment_accounts').update(op.patch).eq('id',op.id));break;
    case'settings':await must(sb.rpc('update_shop_settings',op.args));break;
-   case'closure':{const{id,...row}=op.row;await must(sb.from('daily_closures').upsert(row,{onConflict:'shop_id,day'}))};break}},
+   case'reopen':await must(sb.from('daily_closures').delete().eq('shop_id',op.sid).eq('day',new Date().toLocaleDateString('en-CA')));break;
+ case'closure':{const{id,...row}=op.row;await must(sb.from('daily_closures').upsert(row,{onConflict:'shop_id,day'}))};break}},
   exportRows:async(sid,days)=>{const since=new Date(Date.now()-days*864e5).toISOString(),f=q=>sid?q.eq('shop_id',sid):q;
    const[tx,items,shops]=await Promise.all([all(()=>f(sb.from('transactions').select('*').gte('occurred_at',since).order('occurred_at',{ascending:false}).order('id'))),all(()=>f(sb.from('items').select('id,name').order('id'))),all(()=>sb.from('shops').select('id,name').order('id'))]);return{tx,items,shops}},
   shopUpdate:(id,p)=>must(sb.from('shops').update(p).eq('id',id)),
@@ -112,8 +115,8 @@ function makeApi(){
   resetShop:(sid,keep,o,g)=>must(sb.rpc('reset_shop',{sid,keep_items:keep,opening:o,goal:g}))}}
 const api=window.__ZENDO_API__||makeApi();
 if(window.__ZENDO_API__)window.__ZENDO_T={mapShop,diffOps,txRow,cashBal,buildCsv};
-function watch(T){const by={},out=[];let bad=0;T.forEach(x=>{if(x.t!=='v')return;if(x.flag==='prix_anormal')bad++;if(!x.item){out.push('Hors liste : '+(x.note||'vente libre')+' · '+fmt(x.amt)+' ('+(x.seller||'?')+')');return}const d=x.lp?x.lp*(x.qty||0)-x.amt:0;if(d>0)by[x.seller||'?']=(by[x.seller||'?']||0)+d});
- return[...Object.keys(by).map(k=>'Remises de '+k+' : '+fmt(by[k])),...(bad?['Prix anormaux signalés par le serveur : '+bad]:[]),...out]}
+function watch(T){const by={},out=[];let bad=0,late=0;T.forEach(x=>{if(String(x.flag||'').includes('apres_cloture'))late++;if(x.t!=='v')return;if(String(x.flag||'').includes('prix_anormal'))bad++;if(!x.item){out.push('Hors liste : '+(x.note||'vente libre')+' · '+fmt(x.amt)+' ('+(x.seller||'?')+')');return}const d=x.lp?x.lp*(x.qty||0)-x.amt:0;if(d>0)by[x.seller||'?']=(by[x.seller||'?']||0)+d});
+ return[...Object.keys(by).map(k=>'Remises de '+k+' : '+fmt(by[k])),...(late?['Opérations après la clôture : '+late]:[]),...(bad?['Prix anormaux signalés par le serveur : '+bad]:[]),...out]}
 function Home({c}){const{S,T,tot,exp,profit,byc,alerts,dueC}=c,goal=S.goal!=null?S.goal:400000,pct=goal>0?Math.min(100,tot/goal*100):0;
  const rec=[...T].sort((a,b)=>b.ts-a.ts).slice(0,6),lab=x=>x.t==='v'?(c.nm(x.item)||'Vente')+(x.qty?' × '+x.qty:''):x.note;
  return h`<${F}>
@@ -121,7 +124,7 @@ function Home({c}){const{S,T,tot,exp,profit,byc,alerts,dueC}=c,goal=S.goal!=null
  <div class="card nvc"><div class="lb">Ventes du jour</div><div class="big lm">${fmt(tot)}</div>
  <div class="bar" style="margin:10px 0 6px"><i style=${'width:'+pct+'%'}/></div><div class="lb">${goal>0?Math.round(pct)+' % de l’objectif ('+fmt(goal)+')':'Objectif du jour non défini'}</div>
  <div class="row" style="margin-top:12px"><div class="f1"><div class="lb">Espèces</div><b>${fmt(byc('cash'))}</b></div><div class="f1"><div class="lb">Mobile Money</div><b>${fmt(byc('mtn')+byc('om'))}</b></div><div class="f1"><div class="lb">À crédit</div><b>${fmt(byc('credit'))}</b></div></div></div>
- <div class="g2">${c.mgr&&h`<div class="card"><div class="lb">Bénéfice estimé</div><div class="amt">${fmt(profit)}</div></div>`}
+ <div class="g2">${c.mgr&&h`<div class="card"><div class="lb">Bénéfice estimé</div><div class="amt">${fmt(profit)}</div>${c.unkAmt>0&&h`<div class="lb" style="color:#FBBF24">N/D sur ${fmt(c.unkAmt)} de ventes (prix d’achat manquant)</div>`}</div>`}
  <div class="card"><div class="lb">Dépenses</div><div class="amt" style="color:#F87171">${fmt(exp)}</div></div>
  <div class="card" onClick=${()=>c.go('debt')}><div class="lb">Dettes clients</div><div class="amt">${fmt(dueC)}</div></div>
  <div class="card" onClick=${()=>c.go('stock')}><div class="lb">Alertes stock</div><div class="amt" style="color:#FBBF24">${alerts} article${alerts>1?'s':''}</div></div></div>
@@ -129,7 +132,7 @@ function Home({c}){const{S,T,tot,exp,profit,byc,alerts,dueC}=c,goal=S.goal!=null
  <div class="amt" style=${'font-size:15px;color:'+(x.t==='d'||x.t==='s'?'#F87171':'#4ADE80')}>${x.t==='d'||x.t==='s'?'−':'+'}${fmt(x.amt)}</div></div>`)}</div><//>`}
 
 function Ops({c}){const{S,up,flash}=c;
- const[k,setK]=useState(c.mgr?'v':'d'),[amt,setAmt]=useState(''),[mode,setMode]=useState('cash'),[phone,setPhone]=useState(''),[ref,setRef]=useState(''),[acct,setAcct]=useState(''),[item,setItem]=useState(''),[qty,setQty]=useState(1),[seller,setSeller]=useState(S.sellers.includes(c.me&&c.me.name)?c.me.name:(S.sellers[0]||'')),[client,setClient]=useState(''),[err,setErr]=useState(''),[own,setOwn]=useState(false);
+ const[k,setK]=useState('d'),[amt,setAmt]=useState(''),[mode,setMode]=useState('cash'),[phone,setPhone]=useState(''),[ref,setRef]=useState(''),[acct,setAcct]=useState(''),[item,setItem]=useState(''),[qty,setQty]=useState(1),[seller,setSeller]=useState(S.sellers.includes(c.me&&c.me.name)?c.me.name:(S.sellers[0]||'')),[client,setClient]=useState(''),[err,setErr]=useState(''),[own,setOwn]=useState(false);
  const mm=mode==='mtn'||mode==='om',accs=S.accts.filter(a=>a.on&&a.op===mode),acc=(accs.find(a=>a.id===acct)||accs[0]||{}).id||'',it=S.items.find(i=>i.id===item);
  const pick=(id,q)=>{setItem(id);setQty(q);const i=S.items.find(x=>x.id===id);if(i)setAmt(String(i.pu*q))},setq=n=>{n=Math.max(1,n);item?pick(item,n):setQty(n)};
  const save=()=>{const a=+amt;setErr('');
@@ -147,7 +150,7 @@ function Ops({c}){const{S,up,flash}=c;
    return{tx:[...s.tx,tx],debts,items:k==='v'&&it?s.items.map(i=>i.id===it.id?{...i,q:i.q-qty}:i):s.items}});
   flash((k==='v'?'Vente enregistrée : ':'Dépense enregistrée : ')+fmt(a));setAmt('');setPhone('');setRef('');setItem('');setQty(1);setClient('');setOwn(false)};
  return h`<${F}>
- <${Chips} o=${c.mgr?[['v','Vente'],['d','Dépense']]:[['d','Dépense']]} v=${k} f=${setK}/>
+ <${Chips} o=${[['d','Dépense']]} v=${k} f=${setK}/>
  <div class="card"><label>Montant (F CFA)</label><input inputMode="numeric" placeholder="0" value=${amt} onChange=${e=>setAmt(e.target.value.replace(/\D/g,''))} style="font-size:24px;font-weight:800"/>
  <div class="chips" style="margin-top:8px">${[1000,5000,10000].map(n=>h`<button key=${n} class="chip" onClick=${()=>setAmt(String((+amt||0)+n))}>+${n.toLocaleString('fr-FR')}</button>`)}<button class="chip" onClick=${()=>setAmt('')}>Effacer</button></div>
  <label>Mode de paiement</label><${Chips} o=${MODE_OPTS} v=${mode} f=${setMode}/>
@@ -199,10 +202,11 @@ function Cart({c}){const{S,up,flash}=c;
  ${has&&h`<div class="card"><label>Total convenu (facultatif)</label><input inputMode="numeric" placeholder=${total} value=${tt} onChange=${e=>setTt(num(e))}/><label>Mode de paiement</label><${Chips} o=${MODE_OPTS} v=${mode} f=${setMode}/>
   ${mm&&h`<label>Numéro du client / déposant</label><input inputMode="tel" value=${phone} onChange=${e=>setPhone(e.target.value)}/><label>Référence SMS (facultatif)</label><input value=${ref} onChange=${e=>setRef(e.target.value)}/><label>Compte de réception</label><select value=${acc} onChange=${e=>setAcct(e.target.value)}>${accs.map(a=>h`<option key=${a.id} value=${a.id}>${MODES[a.op]} · ${a.num}</option>`)}</select>`}
   ${mode==='credit'&&h`<label>Nom du client</label><input value=${client} onChange=${e=>setClient(e.target.value)}/>`}
-  <label>Vendeur</label><select value=${seller} onChange=${e=>setSeller(e.target.value)}>${S.sellers.map(x=>h`<option key=${x}>${x}</option>`)}</select></div>`}
+  <label>Vendeur</label><select disabled=${!c.mgr&&S.sellers.includes(c.me&&c.me.name)} value=${seller} onChange=${e=>setSeller(e.target.value)}>${S.sellers.map(x=>h`<option key=${x}>${x}</option>`)}</select></div>`}
  ${err&&h`<div class="er" style="margin-bottom:8px">${err}</div>`}
  <button class="btn" disabled=${!has} onClick=${save} style="position:sticky;bottom:0">Encaisser ${fmt(due)}</button><//>`}
-function Sales({c}){const[t,setT]=useState('p');return h`<${F}><div class="seg"><button class=${t==='p'?'on':''} onClick=${()=>setT('p')}>Panier</button><button class=${t==='o'?'on':''} onClick=${()=>setT('o')}>${c.mgr?'Montant libre ou dépense':'Dépense'}</button></div>${t==='p'?h`<${Cart} c=${c}/>`:h`<${Ops} c=${c}/>`}<//>`}
+let OPSTAB='p';
+function Sales({c}){const[t,setT]=useState(()=>{const v=OPSTAB;OPSTAB='p';return v});if(!c.mgr&&c.S.counted!=null)return h`<${F}><div class="card"><b>Journée clôturée</b><div class="lb" style="margin-top:6px">Le patron doit rouvrir la journée pour que tu puisses saisir de nouveau.</div></div><//>`;return h`<${F}><div class="seg"><button class=${t==='p'?'on':''} onClick=${()=>setT('p')}>Panier</button><button class=${t==='o'?'on':''} onClick=${()=>setT('o')}>Dépense</button></div>${t==='p'?h`<${Cart} c=${c}/>`:h`<${Ops} c=${c}/>`}<//>`}
 
 function Cash({c}){const{S,up,flash,T,bal,inn,out}=c;const[v,setV]=useState('main'),[m,setM]=useState(null),[ac,setAc]=useState({op:'mtn',num:''});
  const mmTx=T.filter(x=>(x.mode==='mtn'||x.mode==='om')&&(x.t==='v'||x.t==='e')).sort((a,b)=>b.ts-a.ts);
@@ -213,28 +217,28 @@ function Cash({c}){const{S,up,flash,T,bal,inn,out}=c;const[v,setV]=useState('mai
  const Move=({kind})=>{const[a,setA]=useState(''),[n,setN]=useState('');return h`<${Modal} t=${kind==='in'?'Entrée de caisse':kind==='own'?'Retrait du patron':'Retrait / dépense de caisse'} x=${()=>setM(null)}>
   <label>Montant (F CFA)</label><input inputMode="numeric" value=${a} onChange=${e=>setA(e.target.value.replace(/\D/g,''))}/><label>Motif</label><input value=${n} onChange=${e=>setN(e.target.value)}/>
   <div style="margin-top:14px"><button class="btn" onClick=${()=>{if(!(+a>0))return flash('Saisissez un montant');up(s=>({tx:[...s.tx,{id:uid(),t:kind==='in'?'e':kind==='own'?'s':'d',own:kind==='own'?true:undefined,mode:'cash',amt:+a,ts:Date.now(),note:n||(kind==='in'?'Entrée de caisse':kind==='own'?'Retrait du patron':'Retrait de caisse'),m:0}]}));flash('Mouvement enregistré');setM(null)}}>Valider</button></div><//>`};
- const Close=()=>{const[cn,setCn]=useState(String(bal('cash'))),e=(+cn||0)-bal('cash'),r=c.report(+cn||0);return h`<${Modal} t="Clôturer la caisse du jour" x=${()=>setM(null)}>
+ const Close=()=>{const[sure,setSure]=useState(false),[cn,setCn]=useState(String(bal('cash'))),e=(+cn||0)-bal('cash'),r=c.report(+cn||0);return h`<${Modal} t=${c.mgr?'Clôturer la journée':'Fin de service'} x=${()=>setM(null)}>
   <label>Espèces comptées dans la caisse (F CFA)</label><input inputMode="numeric" value=${cn} onChange=${x=>setCn(x.target.value.replace(/\D/g,''))}/>
   <div class="lb" style="margin-top:6px">Écart : <b style=${'color:'+(e===0?'#4ADE80':'#F87171')}>${e===0?'0 écart':(e>0?'+':'−')+fmt(Math.abs(e))}</b></div><pre>${r}</pre>
-  <div class="gap"><a class="btn" href=${wa(r)} target="_blank" rel="noopener" onClick=${()=>up(()=>({counted:+cn||0}))}>Envoyer sur WhatsApp</a>
-  <button class="btn gh" onClick=${()=>copy(r,flash)}>Copier le rapport</button><button class="btn nv" onClick=${()=>{up(()=>({counted:+cn||0}));flash('Caisse clôturée');setM(null)}}>Valider la clôture</button></div><//>`};
+  <div class="gap"><button class="btn" onClick=${()=>{pdf('Clôture de caisse – '+S.shop,r)||flash('Autorise les fenêtres pop-up')}}>Exporter en PDF</button><a class="btn gh" href=${wa(r)} target="_blank" rel="noopener">Envoyer sur WhatsApp</a>
+  <button class="btn gh" onClick=${()=>copy(r,flash)}>Copier le rapport</button><button class="btn nv" onClick=${()=>{if(c.mgr&&!sure)return setSure(true);if(c.mgr)up(()=>({counted:+cn||0}));flash(c.mgr?'Journée clôturée':'Fin de service : rapport prêt');setM(null)}}>${c.mgr?(sure?'Confirmer la clôture définitive':'Valider la clôture'):'Terminer le service'}</button></div><//>`};
  return h`<${F}>
- <${Chips} o=${[['main','Caisse'],['mm','Suivi MoMo'],...(c.mgr?[['set','Paramètres']]:[])]} v=${v} f=${setV}/>
+ <${Chips} o=${[['main','Caisse'],['mm','Suivi MoMo'],...(c.mgr?[['set','Réglages caisse']]:[])]} v=${v} f=${setV}/>
  ${v==='main'&&h`<div class="card nvc"><div class="lb">Solde total théorique</div><div class="big lm">${fmt(total)}</div><div class="lb" style="margin-top:4px">${ec===0?'0 écart':(ec>0?'+':'−')+fmt(Math.abs(ec))+' d’écart sur les espèces'}</div></div>
- ${ch('Espèces (caisse physique)',[['Fond initial',fmt(S.fond)],['Entrées',fmt(inn('cash'))],['Sorties',fmt(out('cash'))]],bal('cash'))}
+ ${ch('Espèces (caisse physique)',[['Fond initial',fmt(S.fond)],['Entrées',fmt(inn('cash'))],['Dépenses',fmt(sum(T.filter(x=>x.mode==='cash'&&x.t==='d'),x=>x.amt))],['Retraits du patron',fmt(sum(T.filter(x=>x.mode==='cash'&&x.own),x=>x.amt))],...(sum(T.filter(x=>x.mode==='cash'&&x.t==='s'&&!x.own),x=>x.amt)?[['Autres sorties',fmt(sum(T.filter(x=>x.mode==='cash'&&x.t==='s'&&!x.own),x=>x.amt))]]:[])],bal('cash'))}
  ${ch(h`<${BrL} m="mtn" t="MTN Mobile Money"/>`,[['Transactions',T.filter(x=>x.mode==='mtn'&&(x.t==='v'||x.t==='e')).length]],bal('mtn'))}
  ${ch(h`<${BrL} m="om" t="Orange Money"/>`,[['Transactions',T.filter(x=>x.mode==='om'&&(x.t==='v'||x.t==='e')).length]],bal('om'))}
- ${c.mgr&&h`<button class="btn gh" style="margin-bottom:10px" onClick=${()=>setM('in')}>Entrée de caisse</button>`}<button class="btn" onClick=${()=>setM('close')}>Clôturer la caisse du jour</button>`}
+ ${c.mgr&&h`<button class="btn gh" style="margin-bottom:10px" onClick=${()=>setM('in')}>Entrée de caisse</button>`}${S.counted!=null&&h`<div class="card lb">Journée clôturée · saisie bloquée pour les vendeurs${c.mgr?'':' jusqu’à la réouverture par le patron'}</div>`}${S.counted!=null&&c.mgr?h`<button class="btn gh" onClick=${()=>{up(()=>({counted:null}));flash('Journée rouverte')}}>Rouvrir la journée</button>`:h`<button class="btn" onClick=${()=>setM('close')}>${c.mgr?'Clôturer la journée':'Fin de service (rapport)'}</button>`}`}
  ${v==='mm'&&h`<div class="card"><h3>Dépôts clients du jour</h3>${mmTx.length?mmTx.map(x=>h`<div class="it" key=${x.id} style="align-items:flex-start"><div><b>${fmt(x.amt)}</b> <${BrL} m=${x.mode}/>
  <div class="lb">${hm(x.ts)} · Déposant ${x.phone||'—'}${x.client?' · '+x.client:''}</div><div class="lb">Reçu sur ${an(x.acct)} · Réf ${x.ref||'—'} · ${x.seller||'—'}</div></div>
  ${x.verified?h`<span class="bdg ok">Vérifié</span>`:h`<button class="chip" onClick=${()=>up(s=>({tx:s.tx.map(z=>z.id===x.id?{...z,verified:true}:z)}))}>Vérifier</button>`}</div>`):h`<div class="lb">Aucun dépôt Mobile Money aujourd’hui.</div>`}</div>
- <button class="btn" onClick=${()=>setM('wa')}>Exporter le listing (WhatsApp)</button>`}
+ <button class="btn" onClick=${()=>setM('wa')}>Exporter le listing (PDF)</button>`}
  ${v==='set'&&h`<div class="card"><h3>Numéros de réception</h3>${S.accts.map(a=>h`<div class="it" key=${a.id}><div class="row"><${Br} m=${a.op}/><div><b>${a.num}</b><div class="lb">${MODES[a.op]} · ${a.on?'Actif':'Inactif'}</div></div></div><${Sw} on=${a.on} f=${()=>up(s=>({accts:s.accts.map(z=>z.id===a.id?{...z,on:!z.on}:z)}))}/></div>`)}
  <label>Ajouter un numéro</label><div class="row"><${Br} m=${ac.op}/><select style="width:42%" value=${ac.op} onChange=${e=>setAc({...ac,op:e.target.value})}><option value="mtn">MTN</option><option value="om">Orange</option></select><input placeholder="6XX XX XX XX" value=${ac.num} onChange=${e=>setAc({...ac,num:e.target.value})}/></div>
  <div style="margin-top:10px"><button class="btn sm" onClick=${()=>{if(ac.num.replace(/\D/g,'').length<9)return flash('Numéro invalide (9 chiffres)');up(s=>({accts:[...s.accts,{id:uid(),op:ac.op,num:ac.num,on:true}]}));setAc({...ac,num:''});flash('Numéro ajouté')}}>Ajouter</button></div></div>
  <div class="card"><h3>Options de contrôle</h3><div class="it"><span>Exiger le numéro du client déposant</span><${Sw} on=${S.set.reqPhone} f=${()=>toggle('reqPhone')}/></div><div class="it"><span>Saisie obligatoire de la référence transaction</span><${Sw} on=${S.set.reqRef} f=${()=>toggle('reqRef')}/></div></div>`}
  ${m==='in'&&h`<${Move} kind="in"/>`}${m==='out'&&h`<${Move} kind="out"/>`}${m==='own'&&h`<${Move} kind="own"/>`}${m==='close'&&h`<${Close}/>`}
- ${m==='wa'&&h`<${Modal} t="Aperçu du listing" x=${()=>setM(null)}><pre>${lst()}</pre><div class="gap"><a class="btn" href=${wa(lst())} target="_blank" rel="noopener">Ouvrir WhatsApp</a><button class="btn gh" onClick=${()=>copy(lst(),flash)}>Copier en 1 clic</button></div><//>`}<//>`}
+ ${m==='wa'&&h`<${Modal} t="Aperçu du listing" x=${()=>setM(null)}><pre>${lst()}</pre><div class="gap"><button class="btn" onClick=${()=>pdf('Dépôts Mobile Money – '+S.shop,lst())||flash('Autorise les fenêtres pop-up')}>Exporter en PDF</button><a class="btn gh" href=${wa(lst())} target="_blank" rel="noopener">Ouvrir WhatsApp</a><button class="btn gh" onClick=${()=>copy(lst(),flash)}>Copier en 1 clic</button></div><//>`}<//>`}
 
 function Rs({c,i}){const[v,setV]=useState('');const n=Math.max(0,parseInt(v,10)||0),adj=d=>setV(String(Math.max(0,n+d)));
  const add=()=>{if(n<1)return c.flash('Saisissez une quantité (1 ou plus)');c.up(s=>({items:s.items.map(z=>z.id===i.id?{...z,q:z.q+n}:z)}));c.flash('+'+n+' en stock : '+i.n);setV('')};
@@ -277,8 +281,8 @@ function Debts({c}){const{S}=c;const[k,setK]=useState('c'),[m,setM]=useState(nul
  <div class="card nvc" style="margin-top:12px"><div class="lb">${k==='c'?'Total à encaisser':'Total à payer'}</div><div class=${'big '+(k==='c'?'lm':'')}>${fmt(tot)}</div></div>
  ${L.map(d=>{const late=d.days>14,msg='Bonjour '+d.name+', ici '+S.shop+'. Petit rappel : il reste '+fmt(d.amt)+' à régler'+(d.detail?' ('+d.detail+')':'')+'. Vous pouvez payer en espèces, MTN MoMo ou Orange Money. Merci !';
  return h`<div class="card" key=${d.id}><div class="row sp"><b>${d.name}</b><span class=${'bdg '+(late?'wa':'ok')}>${late?'En retard':'En cours'}</span></div><div class="lb" style="margin:3px 0 8px">${d.detail}</div>
- <div class="amt" style="margin-bottom:10px">${fmt(d.amt)}</div><div class="row">${k==='c'&&h`<a class="btn sm gh" href=${wa(msg,d.phone)} target="_blank" rel="noopener">Relancer</a>`}${(k==='c'||c.mgr)&&h`<button class="btn sm" onClick=${()=>setM(d)}>Régler</button>`}</div></div>`})}
- ${!L.length&&h`<div class="card lb">Aucun dossier en cours.</div>`}${m&&h`<${Pay} c=${c} d=${m} x=${()=>setM(null)}/>`}<//>`}
+ <div class="amt" style="margin-bottom:10px">${fmt(d.amt)}</div><div class="row">${k==='c'&&h`<a class="btn sm gh" href=${wa(msg,d.phone)} target="_blank" rel="noopener">Relancer</a>`}${(k==='c'||c.mgr)&&h`<button class="btn sm" onClick=${()=>c.mgr||c.S.counted==null?setM(d):c.flash('Journée clôturée : demande au patron de rouvrir')}>Régler</button>`}</div></div>`})}
+ ${!L.length&&h`<div class="card lb">Aucun dossier en cours.</div><button class="btn" style="margin-top:10px" onClick=${()=>{OPSTAB=k==='f'?'o':'p';c.go('ops')}}>${k==='f'?'+ Enregistrer un achat à crédit':'+ Enregistrer une vente à crédit'}</button>`}${m&&h`<${Pay} c=${c} d=${m} x=${()=>setM(null)}/>`}<//>`}
 
 const fmtK=n=>n>=1e6?(n/1e6).toFixed(1).replace('.',',')+' M':n>=1e3?Math.round(n/1e3)+' k':String(Math.round(n));
 const MC=['#2F7BF0','#FFCC00','#FF6600','#8B7CF6'];
@@ -353,9 +357,9 @@ function Admin({c}){const{ST,flash,api,reload}=c;const smp=useMemo(sampleShops,[
  const[view,setView]=useState('dash'),[sel,setSel]=useState('all'),[pv,setPv]=useState(false),[p1,setP1]=useState(''),[p2,setP2]=useState(''),[zo,setZo]=useState(false),[nn,setNn]=useState(''),[nf0,setNf0]=useState('0'),[ng,setNg]=useState('0'),[dl,setDl]=useState(''),[po,setPo]=useState({name:'',phone:'',code:genCode()}),[cred,setCred]=useState(null),[zs,setZs]=useState(null),[bz,setBz]=useState(false);
  const SHOPS=pv?smp:ST.shops,selShop=SHOPS.find(z=>z.id===sel),selV=selShop?sel:'all',SH=selShop?[selShop]:SHOPS;
  const now=Date.now(),b=day0(),days=[0,1,2,3,4,5,6].map(i=>b-(6-i)*864e5),inDay=(ts,i)=>ts>=days[i]&&ts<days[i]+864e5,lab7=days.map(d=>new Date(d).toLocaleDateString('fr-FR',{weekday:'short'}));
- const allTx=SH.flatMap(z=>z.d.tx.map(x=>({...x,shop:z.name,lab:x.t==='v'?((z.d.items.find(i=>i.id===x.item)||{}).n||'Vente')+(x.qty?' × '+x.qty:''):(x.note||'Opération')})));
+ const allTx=SH.flatMap(z=>z.d.tx.map(x=>({...x,shop:z.name,k:!!x.item&&((z.d.items.find(i=>i.id===x.item)||{}).pa>0),lab:x.t==='v'?((z.d.items.find(i=>i.id===x.item)||{}).n||'Vente')+(x.qty?' × '+x.qty:''):(x.note||'Opération')})));
  const sales=allTx.filter(x=>x.t==='v'),exps=allTx.filter(x=>x.t==='d');
- const series=days.map((_,i)=>sum(sales.filter(x=>inDay(x.ts,i)),x=>x.amt)),profit=days.map((_,i)=>sum(sales.filter(x=>inDay(x.ts,i)),x=>x.m)-sum(exps.filter(x=>inDay(x.ts,i)),x=>x.amt));
+ const series=days.map((_,i)=>sum(sales.filter(x=>inDay(x.ts,i)),x=>x.amt)),profit=days.map((_,i)=>sum(sales.filter(x=>x.k&&inDay(x.ts,i)),x=>x.m)-sum(exps.filter(x=>inDay(x.ts,i)),x=>x.amt));
  const today=series[6],yest=series[5],delta=yest>0?Math.round((today-yest)/yest*100):null;
  const dc=SH.flatMap(z=>z.d.debts.filter(q=>q.k==='c')),debtsC=sum(dc,q=>q.amt),nLate=dc.filter(q=>q.days>14).length;
  const modes=['cash','mtn','om','credit'].map(m=>sum(sales.filter(x=>x.mode===m&&x.ts>=days[0]),x=>x.amt)),mTot=sum(modes,q=>q),MN=['Espèces','MTN MoMo','Orange Money','À crédit'];
@@ -376,7 +380,8 @@ function Admin({c}){const{ST,flash,api,reload}=c;const smp=useMemo(sampleShops,[
  const slowRow=r=>h`<div class="it" key=${r.k}><div><b>${r.n}</b><div class="lb">${r.u===0?'Aucune sortie':r.u+' sortie'+(r.u>1?'s':'')} en 30 j · stock ${r.q}</div></div><div style="text-align:right"><div class="amt" style="font-size:15px">${fmt(r.val)}</div><div class="lb">${r.u===0?'Ne plus commander':'À écouler'}</div></div></div>`;
  const alertRow=a=>h`<div class="it" key=${a.k}><div><div style="font-weight:600">${a.t}</div><div class="lb">${a.s}</div></div><span class=${'bdg '+a.lv}>${a.lv==='rd'?'Urgent':a.lv==='in'?'Info':'À surveiller'}</span></div>`;
  const needShop=h`<div class="pn lb">Choisis une boutique dans la liste en haut : la rotation se calcule boutique par boutique, jamais en mélange.</div>`;
- const dash=h`<${F}><div class="kg">
+ const grid=h`<${F}>${!SHOPS.length&&h`<div class="card lb">Aucune boutique.</div>`}<div class="g3">${SHOPS.map(z=>{const t=z.d.tx.filter(x=>x.t==='v'&&isToday(x.ts)),l=last(z);return h`<div class="kp" key=${z.id}><div class="row sp"><b>${z.name}</b><span class=${'bdg '+(z.active?'ok':'rd')}>${z.active?'Active':'Inactive'}</span></div><div class="kv">${fmt(sum(t,x=>x.amt))}</div><div class="lb">Ventes du jour · ${t.length} vente${t.length>1?'s':''}</div><div class="lb">Dernière activité : ${l?new Date(l).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'aucune'}</div><div class="lb">Dettes clients : ${fmt(sum(z.d.debts.filter(q=>q.k==='c'),q=>q.amt))} · Alertes stock : ${z.d.items.filter(i=>i.q<=i.min).length}</div><button class="btn sm gh" style="margin-top:10px" onClick=${()=>setSel(z.id)}>Ouvrir</button></div>`})}</div><//>`;
+ const dash0=h`<${F}><div class="kg">
   <${Kpi} l="Boutiques actives" v=${act.length+' / '+SHOPS.length} s=${off+' inactive'+(off>1?'s':'')}/>
   <${Kpi} l="Ventes du jour" v=${fmt(today)} s=${delta==null?'Pas de comparaison':(delta>=0?'+':'')+delta+' % vs hier'} col=${delta!=null&&delta<0?'#F87171':'#4ADE80'} sp=${series}/>
   <${Kpi} l="Bénéfice estimé du jour" v=${fmt(profit[6])} s="ventes moins dépenses" sp=${profit.map(q=>Math.max(0,q))}/>
@@ -409,7 +414,7 @@ function Admin({c}){const{ST,flash,api,reload}=c;const smp=useMemo(sampleShops,[
  <div class="ct"><header class="tb"><div><div class="lb">Espace prestataire</div><b style="font-size:18px">${NAV.find(n=>n[0]===view)[1]}</b></div>
  <div class="row" style="flex-wrap:wrap"><select aria-label="Boutique" value=${selV} onChange=${e=>setSel(e.target.value)}><option value="all">Toutes les boutiques</option>${SHOPS.map(z=>h`<option key=${z.id} value=${z.id}>${z.name}</option>`)}</select><button class="chip" onClick=${c.reload}>Actualiser</button><label class="pvl"><${Sw} on=${pv} f=${()=>setPv(!pv)}/>Aperçu fictif</label></div></header>
  ${pv&&h`<div class="pvb">APERÇU : DONNÉES FICTIVES, non enregistrées. Elles servent uniquement à juger le style.</div>`}
- ${view==='dash'?dash:view==='shops'?shopsV:view==='stock'?stockV:view==='alerts'?alertsV:setV}</div>${zs&&h`<${Zero} c=${c} shop=${zs} x=${()=>setZs(null)}/>`}</div>`}
+ ${view==='dash'?(selV==='all'?grid:dash0):view==='shops'?shopsV:view==='stock'?stockV:view==='alerts'?alertsV:setV}</div>${zs&&h`<${Zero} c=${c} shop=${zs} x=${()=>setZs(null)}/>`}</div>`}
 function App(){
  const[phase,setPhase]=useState('boot'),[me,setMe]=useState(null),[ST,setST]=useState({admin:false,cur:'',shops:[]}),[tab,setTab]=useState('home'),[toast,setToast]=useState(''),[nt,setNt]=useState(false),[nu,setNu]=useState([]),[acc,setAcc]=useState(false),[syn,setSyn]=useState({n:0,f:0}),[bz,setBz]=useState(false),[err,setErr]=useState(''),[online,setOnline]=useState(navigator.onLine!==false),[last,setLast]=useState(0),[setupMode,setSetupMode]=useState(location.hash==='#setup');
  const stRef=useRef(ST),ob=useRef([]),fl=useRef([]),busy=useRef(false),meRef=useRef(null),act=useRef({});
@@ -447,12 +452,12 @@ function App(){
  const T=S.tx.filter(x=>isToday(x.ts)),sales=T.filter(x=>x.t==='v');
  const inn=m=>sum(T.filter(x=>x.mode===m&&(x.t==='v'||x.t==='e')),x=>x.amt),out=m=>sum(T.filter(x=>x.mode===m&&(x.t==='d'||x.t==='s')),x=>x.amt);
  const bal=m=>(m==='cash'?S.fond:0)+inn(m)-out(m),byc=m=>sum(sales.filter(x=>x.mode===m),x=>x.amt);
- const tot=sum(sales,x=>x.amt),exp=sum(T.filter(x=>x.t==='d'),x=>x.amt),profit=sum(sales,x=>x.m)-exp;
+ const tot=sum(sales,x=>x.amt),exp=sum(T.filter(x=>x.t==='d'),x=>x.amt),known=x=>!!x.item&&((S.items.find(i=>i.id===x.item)||{}).pa>0),unkAmt=sum(sales.filter(x=>!known(x)),x=>x.amt),profit=sum(sales.filter(known),x=>x.m)-exp;
  const alerts=S.items.filter(i=>i.q<=i.min).length,dueC=sum(S.debts.filter(d=>d.k==='c'),d=>d.amt),lateD=S.debts.filter(d=>d.k==='c'&&d.days>14);
- const report=cn=>{const e=cn-bal('cash');return'🧾 *CLÔTURE DE CAISSE – '+S.shop+'*\n'+dateStr+'\n\n*Ventes : '+fmt(tot)+'*\n• Espèces : '+fmt(byc('cash'))+'\n• MTN MoMo : '+fmt(byc('mtn'))+'\n• Orange Money : '+fmt(byc('om'))+'\n• À crédit : '+fmt(byc('credit'))+'\n\nDépenses : '+fmt(exp)+(sum(T.filter(x=>x.own),x=>x.amt)?'\nRetraits du patron : '+fmt(sum(T.filter(x=>x.own),x=>x.amt)):'')+(mgr?'\nBénéfice estimé : '+fmt(profit):'')+'\n\n*Caisse espèces*\nFond initial : '+fmt(S.fond)+'\nThéorique : '+fmt(bal('cash'))+'\nCompté : '+fmt(cn)+'\nÉcart : '+(e===0?'0':(e>0?'+':'−')+fmt(Math.abs(e)))+(watch(T).length?'\n\n*À surveiller*\n'+watch(T).join('\n'):'')+'\n\nSolde MTN : '+fmt(bal('mtn'))+'\nSolde Orange : '+fmt(bal('om'))+'\nDettes clients : '+fmt(dueC)+'\nArticles en alerte : '+alerts+'\n\n_Envoyé depuis ZENDO_'};
+ const report=cn=>{const e=cn-bal('cash');return'🧾 *CLÔTURE DE CAISSE – '+S.shop+'*\n'+dateStr+'\n\n*Ventes : '+fmt(tot)+'*\n• Espèces : '+fmt(byc('cash'))+'\n• MTN MoMo : '+fmt(byc('mtn'))+'\n• Orange Money : '+fmt(byc('om'))+'\n• À crédit : '+fmt(byc('credit'))+'\n\nDépenses : '+fmt(exp)+(sum(T.filter(x=>x.own),x=>x.amt)?'\nRetraits du patron : '+fmt(sum(T.filter(x=>x.own),x=>x.amt)):'')+(mgr?'\nBénéfice estimé : '+fmt(profit)+(unkAmt>0?' (N/D sur '+fmt(unkAmt)+', prix d’achat manquant)':''):'')+'\n\n*Caisse espèces*\nFond initial : '+fmt(S.fond)+'\nThéorique : '+fmt(bal('cash'))+'\nCompté : '+fmt(cn)+'\nÉcart : '+(e===0?'0':(e>0?'+':'−')+fmt(Math.abs(e)))+(watch(T).length?'\n\n*À surveiller*\n'+watch(T).join('\n'):'')+'\n\nSolde MTN : '+fmt(bal('mtn'))+'\nSolde Orange : '+fmt(bal('om'))+'\nDettes clients : '+fmt(dueC)+'\nArticles en alerte : '+alerts+'\n\n_Envoyé depuis ZENDO_'};
 
  const mgr=!!me&&me.role==='owner';
- const c={S,ST,me,mgr,api,up,flash,T,tot,exp,profit,byc,bal,inn,out,alerts,dueC,report,go:setTab,nm:id=>(S.items.find(i=>i.id===id)||{}).n,reload,logout,syn,last,openAcc:()=>setAcc(true),retryFailed:()=>{ob.current.unshift(...fl.current.map(({err,...o})=>o));fl.current=[];sync();flush()},dropFailed:()=>{fl.current=[];sync()}};
+ const c={S,ST,me,mgr,api,up,flash,T,tot,exp,profit,unkAmt,byc,bal,inn,out,alerts,dueC,report,go:setTab,nm:id=>(S.items.find(i=>i.id===id)||{}).n,reload,logout,syn,last,openAcc:()=>setAcc(true),retryFailed:()=>{ob.current.unshift(...fl.current.map(({err,...o})=>o));fl.current=[];sync();flush()},dropFailed:()=>{fl.current=[];sync()}};
  const nf=[...S.items.filter(i=>i.q<=i.min).map(i=>({id:'s:'+i.id+(i.q===0?':o':':l'),t:i.n,b:i.q===0?'En rupture':'Stock bas : '+i.q,c:i.q===0?'rd':'wa'})),...lateD.map(d=>({id:'d:'+d.id,t:d.name,b:'En retard · '+fmt(d.amt),c:'wa'}))];
  const rd=S.read||[],nb=nf.filter(n=>!rd.includes(n.id)).length,openN=()=>{setNu(nf.filter(n=>!rd.includes(n.id)).map(n=>n.id));up(()=>({read:nf.map(n=>n.id)}));setNt(true)},Scr={home:Home,ops:Sales,caisse:Cash,stock:Stocks,debt:Debts}[tab];
 
