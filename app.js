@@ -24,7 +24,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='2.0 (22/12/2026)';
+const VER='2.1 (22/12/2026)';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -355,7 +355,7 @@ function Account({c,x}){const{me,syn,logout,api,flash}=c;const[a,setA]=useState(
  <div style="margin-top:14px">${ask?h`<div class="er" style="margin-bottom:8px">${syn.n} opération(s) pas encore envoyée(s) seront perdues.</div><button class="btn" style="background:#B91C1C" onClick=${logout}>Déconnecter quand même</button>`:h`<button class="btn gh" onClick=${()=>syn.n>0?setAsk(true):logout()}>Se déconnecter</button>`}</div><//>`}
 function Admin({c}){const{ST,flash,api,reload}=c;const smp=useMemo(sampleShops,[]);
  const[view,setView]=useState('dash'),[sel,setSel]=useState('all'),[pv,setPv]=useState(false),[p1,setP1]=useState(''),[p2,setP2]=useState(''),[zo,setZo]=useState(false),[nn,setNn]=useState(''),[nf0,setNf0]=useState('0'),[ng,setNg]=useState('0'),[dl,setDl]=useState(''),[po,setPo]=useState({name:'',phone:'',code:genCode()}),[cred,setCred]=useState(null),[zs,setZs]=useState(null),[bz,setBz]=useState(false);
- const SHOPS=pv?smp:ST.shops,selShop=SHOPS.find(z=>z.id===sel),selV=selShop?sel:'all',SH=selShop?[selShop]:SHOPS;
+ const SHOPS=pv?smp:ST.shops,selShop=SHOPS.find(z=>z.id===sel)||(SHOPS.length===1?SHOPS[0]:null),selV=selShop?selShop.id:'all',SH=selShop?[selShop]:SHOPS;
  const now=Date.now(),b=day0(),days=[0,1,2,3,4,5,6].map(i=>b-(6-i)*864e5),inDay=(ts,i)=>ts>=days[i]&&ts<days[i]+864e5,lab7=days.map(d=>new Date(d).toLocaleDateString('fr-FR',{weekday:'short'}));
  const allTx=SH.flatMap(z=>z.d.tx.map(x=>({...x,shop:z.name,k:!!x.item&&((z.d.items.find(i=>i.id===x.item)||{}).pa>0),lab:x.t==='v'?((z.d.items.find(i=>i.id===x.item)||{}).n||'Vente')+(x.qty?' × '+x.qty:''):(x.note||'Opération')})));
  const sales=allTx.filter(x=>x.t==='v'),exps=allTx.filter(x=>x.t==='d');
