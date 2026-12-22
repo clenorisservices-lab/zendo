@@ -24,7 +24,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='2.1 (22/12/2026)';
+const VER='2.2 (23/12/2026)';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -335,7 +335,7 @@ function Login({go,bz,err}){const[p,setP]=useState(localStorage.getItem('zendo-l
  <label>Numéro de téléphone</label><input inputMode="tel" autoComplete="username" placeholder="6XX XX XX XX" value=${p} onChange=${e=>setP(e.target.value)}/>
  <label>Code à 6 chiffres</label><input type="password" inputMode="numeric" maxLength="6" autoComplete="current-password" value=${cd} onChange=${e=>setCd(e.target.value.replace(/\D/g,''))} onKeyDown=${e=>{if(e.key==='Enter')sub()}}/>
  ${err&&h`<div class="er">${err}</div>`}<div style="margin-top:14px"><button class="btn" disabled=${bz} onClick=${sub}>${bz?'Connexion…':'Se connecter'}</button></div>
- <div class="lb" style="text-align:center;margin-top:12px">Un souci d’accès ? Contacte ton prestataire.</div><div class="lb" style="text-align:center;margin-top:6px;font-size:11px">Version ${VER}</div></div></div>`}
+ <div class="lb" style="text-align:center;margin-top:12px">Un souci d’accès ? Contactez le service ZENDO.</div><div class="lb" style="text-align:center;margin-top:6px;font-size:11px">Version ${VER}</div></div></div>`}
 function Setup({done}){const[f,setF]=useState({token:'',name:'',phone:'',code:'',code2:''}),[bz,setBz]=useState(false),[err,setErr]=useState('');const s=(k,v)=>setF({...f,[k]:v});
  const go=async()=>{setErr('');if(!/^\d{6}$/.test(f.code))return setErr('Le code doit comporter 6 chiffres.');if(f.code!==f.code2)return setErr('Les deux codes sont différents.');setBz(true);try{await api.setup({token:f.token,name:f.name,phone:f.phone,code:f.code});done()}catch(e){setErr(e.message||'Échec')}setBz(false)};
  return h`<div class="app lgn" style="overflow-y:auto"><div class="card" style="margin:auto;width:92%;max-width:400px;padding:22px"><img class="lg2" src=${LOGO} alt="ZENDO"/><h3 style="text-align:center">Première configuration</h3><div class="lb" style="text-align:center">Création du compte prestataire (une seule fois).</div>
@@ -433,14 +433,14 @@ function App(){
    if(c&&c.st.shops.length&&k&&k.role!=='admin'&&k.profile_active&&k.shop_active){setMe(k);meRef.current={...k,uid};setSt(c.st);ob.current=c.ob||[];fl.current=c.fl||[];setSyn({n:ob.current.length,f:fl.current.length});setPhase('in');
     (async()=>{if(!await api.session()){meRef.current=null;setPhase('out');return}const n=await api.me();if(!n||!n.role)return;localStorage.setItem('zendo-me-'+uid,JSON.stringify(n));setMe(n);meRef.current={...n,uid};if(!n.profile_active||!n.shop_active)setPhase('blocked');else act.current.flush()})().catch(()=>{});return}}catch(e){}
   try{m=await api.me();localStorage.setItem('zendo-me-'+uid,JSON.stringify(m))}catch(e){try{m=JSON.parse(localStorage.getItem('zendo-me-'+uid))}catch(_){}}
-  if(!m||!m.role){setErr('Ce compte n’est pas encore configuré. Contacte ton prestataire.');await api.logout().catch(()=>{});setPhase('out');return}
+  if(!m||!m.role){setErr('Ce compte n’est pas encore configuré. Contactez le service ZENDO.');await api.logout().catch(()=>{});setPhase('out');return}
   setMe(m);meRef.current={...m,uid};
   if(m.role==='admin'){await reload();setPhase('in');return}
   if(!m.profile_active||!m.shop_active){setPhase('blocked');return}
   let cached=null;try{cached=JSON.parse(localStorage.getItem('zendo-cache-'+uid))}catch(e){}
   if(cached&&cached.st&&cached.st.shops&&cached.st.shops.length){setSt(cached.st);ob.current=cached.ob||[];fl.current=cached.fl||[];setSyn({n:ob.current.length,f:fl.current.length});setPhase('in');flush();return}
   try{await refresh();setPhase('in')}catch(e){setErr('Une connexion Internet est nécessaire pour la première ouverture.');setPhase('out')}};
- const doLogin=async(p,cd)=>{setBz(true);setErr('');try{await api.login(p,cd);localStorage.setItem('zendo-last-phone',p);const s=await api.session();await enter(s.user.id)}catch(e){const t=e.message||'';setErr(/ban/i.test(t)?'Ce compte est désactivé. Contacte ton prestataire.':/fetch|network/i.test(t)?'Connexion impossible : vérifie ta connexion Internet.':/invalid|credentials/i.test(t)?'Numéro ou code incorrect.':(t||'Connexion impossible.'))}setBz(false)};
+ const doLogin=async(p,cd)=>{setBz(true);setErr('');try{await api.login(p,cd);localStorage.setItem('zendo-last-phone',p);const s=await api.session();await enter(s.user.id)}catch(e){const t=e.message||'';setErr(/ban/i.test(t)?'Ce compte est désactivé. Contactez le service ZENDO.':/fetch|network/i.test(t)?'Connexion impossible : vérifie ta connexion Internet.':/invalid|credentials/i.test(t)?'Numéro ou code incorrect.':(t||'Connexion impossible.'))}setBz(false)};
  const logout=async()=>{await api.logout().catch(()=>{});Object.keys(localStorage).filter(k=>k.indexOf('zendo-')===0&&k!=='zendo-last-phone').forEach(k=>localStorage.removeItem(k));ob.current=[];fl.current=[];setSt({admin:false,cur:'',shops:[]});setSyn({n:0,f:0});setMe(null);meRef.current=null;setAcc(false);setTab('home');setPhase('out')};
  useEffect(()=>{act.current={flush,reload,refresh}});
  useEffect(()=>{(async()=>{const k=api.kept&&api.kept();const s=k&&k.user&&localStorage.getItem('zendo-cache-'+k.user.id)?k:await api.session().catch(()=>null);if(s)await enter(s.user.id);else setPhase('out')})()},[]);
@@ -465,7 +465,7 @@ function App(){
 
  if(phase==='boot')return h`<div class="app lgn"><div style="margin:auto;text-align:center"><img class="lg2" src=${LOGO} alt="ZENDO"/><div class="lb">Chargement…</div></div></div>`;
  if(phase==='out')return setupMode?h`<${Setup} done=${()=>{location.hash='';setErr('Compte prestataire créé. Connecte-toi avec ton numéro et ton code.')}}/>`:h`<${Login} go=${doLogin} bz=${bz} err=${err}/>`;
- if(phase==='blocked')return h`<div class="app lgn"><${Gate} c=${c} t=${me&&!me.profile_active?'Compte désactivé':'Boutique désactivée'} m="L’accès est suspendu. Contacte ton prestataire pour le réactiver."/></div>`;
+ if(phase==='blocked')return h`<div class="app lgn"><${Gate} c=${c} t=${me&&!me.profile_active?'Compte désactivé':'Boutique désactivée'} m="L’accès est suspendu. Contactez le service ZENDO pour le réactiver."/></div>`;
  const sTxt=!online?'Hors connexion':syn.f?syn.f+' refusée(s)':syn.n?syn.n+' en attente':'Synchronisé';
  return h`<div class=${'app'+(ST.admin?' wide':'')}>${ST.admin?h`<${Admin} c=${c}/>`:h`<${F}><div class="hd"><div><img class="lg" src=${LOGO} alt="ZENDO"/><b class="nm">${S.shop}</b><small>${dateStr} · ${sTxt}</small></div><div class="row"><button class="bell" onClick=${openN} aria-label="Notifications"><${Ic} n="bell"/>${nb>0&&h`<span class="dot">${nb}</span>`}</button><button class="bell" onClick=${()=>setAcc(true)} aria-label="Mon compte"><b>${((me&&me.name)||'?').charAt(0).toUpperCase()}</b></button></div></div>
  <main key=${tab}><${Scr} c=${c}/></main>
