@@ -24,7 +24,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='2.8';const SUPPORT='';
+const VER='2.9';const SUPPORT='';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -436,7 +436,7 @@ function App(){
  const[phase,setPhase]=useState('boot'),[me,setMe]=useState(null),[ST,setST]=useState({admin:false,cur:'',shops:[]}),[tab,setTab]=useState('home'),[toast,setToast]=useState(''),[nt,setNt]=useState(false),[nu,setNu]=useState([]),[acc,setAcc]=useState(false),[syn,setSyn]=useState({n:0,f:0}),[bz,setBz]=useState(false),[err,setErr]=useState(''),[online,setOnline]=useState(navigator.onLine!==false),[last,setLast]=useState(0),[setupMode,setSetupMode]=useState(location.hash==='#setup');
  const stRef=useRef(ST),ob=useRef([]),fl=useRef([]),busy=useRef(false),meRef=useRef(null),act=useRef({});
  const setSt=n=>{stRef.current=n;setST(n)};
- const saveCache=()=>{const m=meRef.current;if(!m||m.role==='admin')return;try{localStorage.setItem('zendo-cache-'+m.uid,JSON.stringify({st:stRef.current,ob:ob.current,fl:fl.current,at:Date.now()}))}catch(e){window.__cacheErr=String(e&&e.message||e)}};
+ const saveCache=()=>{const m=meRef.current;if(!m||m.role==='admin')return;try{localStorage.setItem('zendo-cache-'+m.uid,JSON.stringify({st:stRef.current,ob:ob.current,fl:fl.current,at:Date.now()}));if(ob.current.length||fl.current.length)localStorage.setItem('zpend-'+m.uid,JSON.stringify({ob:ob.current,fl:fl.current}));else localStorage.removeItem('zpend-'+m.uid)}catch(e){window.__cacheErr=String(e&&e.message||e)}};
  const sync=()=>{setSyn({n:ob.current.length,f:fl.current.length});saveCache()};
  const flash=t=>{setToast(t);setTimeout(()=>setToast(''),2400)};
  const refresh=async()=>{const m=meRef.current;if(!m||m.role==='admin'||ob.current.length)return;const r=await api.pullShop(m.shop_id,3);if(ob.current.length||!meRef.current||meRef.current.uid!==m.uid)return;r.d.read=((stRef.current.shops[0]||{d:{}}).d.read)||[];setSt({admin:false,cur:r.id,shops:[r]});sync()};
@@ -456,9 +456,11 @@ function App(){
   if(!m.profile_active||!m.shop_active){setPhase('blocked');return}
   let cached=null;try{cached=JSON.parse(localStorage.getItem('zendo-cache-'+uid))}catch(e){}
   if(cached&&cached.st&&cached.st.shops&&cached.st.shops.length){setSt(cached.st);ob.current=cached.ob||[];fl.current=cached.fl||[];setSyn({n:ob.current.length,f:fl.current.length});setPhase('in');flush();return}
-  try{await refresh();saveCache();setPhase('in')}catch(e){setErr('Une connexion Internet est nécessaire pour la première ouverture.');setPhase('out')}};
+  try{const z=JSON.parse(localStorage.getItem('zpend-'+uid));if(z&&z.ob&&z.ob.length&&!ob.current.length){ob.current=z.ob;fl.current=z.fl||[];sync()}}catch(e){}
+  try{if(ob.current.length)await flush();await refresh();saveCache();setPhase('in')}catch(e){setErr('Une connexion Internet est nécessaire pour la première ouverture.');setPhase('out')}};
  const doLogin=async(p,cd)=>{setBz(true);setErr('');try{await api.login(p,cd);localStorage.setItem('zendo-last-phone',p);const s=await api.session();await enter(s.user.id)}catch(e){const t=e.message||'';setErr(/ban/i.test(t)?'Ce compte est désactivé. Contactez l’assistance ZENDO.':/fetch|network/i.test(t)?'Connexion impossible : vérifie ta connexion Internet.':/invalid|credentials/i.test(t)?'Numéro ou code incorrect.':(t||'Connexion impossible.'))}setBz(false)};
- const logout=async()=>{if(navigator.onLine===false){flash('Déconnexion impossible sans Internet : tes données hors connexion seraient perdues.');return}await api.logout().catch(()=>{});Object.keys(localStorage).filter(k=>k.indexOf('zendo-')===0&&k!=='zendo-last-phone').forEach(k=>localStorage.removeItem(k));ob.current=[];fl.current=[];setSt({admin:false,cur:'',shops:[]});setSyn({n:0,f:0});setMe(null);meRef.current=null;setAcc(false);setTab('home');setPhase('out')};
+ const reach=async()=>{try{const k=new AbortController(),t=setTimeout(()=>k.abort(),3000),q=await fetch(SB_URL+'/auth/v1/health',{headers:{apikey:SB_KEY},cache:'no-store',signal:k.signal});clearTimeout(t);return q.ok}catch(e){return false}};
+ const logout=async()=>{if(navigator.onLine===false||!(await reach())){flash('Déconnexion impossible sans Internet : tes données hors connexion seraient perdues.');return}await api.logout().catch(()=>{});Object.keys(localStorage).filter(k=>k.indexOf('zendo-')===0&&k!=='zendo-last-phone').forEach(k=>localStorage.removeItem(k));ob.current=[];fl.current=[];setSt({admin:false,cur:'',shops:[]});setSyn({n:0,f:0});setMe(null);meRef.current=null;setAcc(false);setTab('home');setPhase('out')};
  useEffect(()=>{act.current={flush,reload,refresh}});
  useEffect(()=>{(async()=>{const k=api.kept&&api.kept();const s=k&&k.user&&localStorage.getItem('zendo-cache-'+k.user.id)?k:await api.session().catch(()=>null);if(s)await enter(s.user.id);else setPhase('out')})()},[]);
  useEffect(()=>{const tick=()=>{const m=meRef.current;if(!m)return;m.role==='admin'?act.current.reload():act.current.flush()},on=()=>{setOnline(true);tick()},off=()=>setOnline(false),vis=()=>{if(document.visibilityState==='visible')tick()};
