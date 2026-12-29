@@ -1,4 +1,4 @@
-const V='zendo-v3',FILES=['./','index.html','app.css','app.js','vendor.js','zendo-icon.png','zendo-icon-512.png','manifest.webmanifest'];
+const V='zyqr-v4',FILES=['./','index.html','app.css','app.js','vendor.js','zyqr-logo.jpg','favicon.png','manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(FILES.map(f=>c.add(new Request(f,{cache:'reload'})).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
