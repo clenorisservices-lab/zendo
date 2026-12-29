@@ -31,7 +31,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='2.11.1';const SUPPORT='';
+const VER='2.11.2';const SUPPORT='';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -418,10 +418,10 @@ function Admin({c}){const{ST,flash,api,reload}=c;const smp=useMemo(sampleShops,[
   <${Staff} c=${c} shop=${x}/></div>`)}
   ${!ST.shops.length&&h`<div class="card lb">Aucune boutique enregistrée. Crée la première avec le formulaire ci-dessous.</div>`}
   <div class="card"><h3>Nouvelle boutique</h3><div class="lb" style="margin-bottom:6px">Une nouvelle boutique démarre entièrement à 0 : ventes, stock, dettes et caisse. Le compte du patron est créé en même temps.</div>
-  <label>Nom de la boutique</label><input value=${nn} onChange=${e=>setNn(e.target.value)}/>
-  <label>Nom du patron</label><input value=${po.name} onChange=${e=>setPo({...po,name:e.target.value})}/>
+  <div class="stp">1. Boutique</div><label>Nom de la boutique</label><input value=${nn} onChange=${e=>setNn(e.target.value)}/>
+  <div class="stp">2. Identité et contact du patron</div><label>Nom du patron</label><input value=${po.name} onChange=${e=>setPo({...po,name:e.target.value})}/>
   <label>Numéro de téléphone du patron</label><input inputMode="tel" placeholder="6XX XX XX XX" value=${po.phone} onChange=${e=>setPo({...po,phone:e.target.value})}/>
-  <label>Code d’accès (6 chiffres)</label><div class="row"><input inputMode="numeric" maxLength="6" value=${po.code} onChange=${e=>setPo({...po,code:e.target.value.replace(/\D/g,'')})}/><button class="chip" onClick=${()=>setPo({...po,code:genCode()})}>Générer</button></div>
+  <div class="stp">3. Accès</div><label>Code d’accès (6 chiffres)</label><div class="row"><input inputMode="numeric" maxLength="6" value=${po.code} onChange=${e=>setPo({...po,code:e.target.value.replace(/\D/g,'')})}/><button class="chip" onClick=${()=>setPo({...po,code:genCode()})}>Générer</button></div>
   <div class="row"><div class="f1"><label>Fond de caisse initial</label><input inputMode="numeric" value=${nf0} onChange=${e=>setNf0(e.target.value.replace(/\D/g,''))}/></div><div class="f1"><label>Objectif de ventes du jour</label><input inputMode="numeric" value=${ng} onChange=${e=>setNg(e.target.value.replace(/\D/g,''))}/></div></div>
   <div style="margin-top:12px"><button class="btn" disabled=${bz} onClick=${addShop}>${bz?'Création…':'Créer la boutique et son compte'}</button></div></div><//>`;
  const stockV=selShop?h`<${F}><div class="lb" style="margin:0 2px 12px">Boutique : <b style="color:var(--tx)">${selShop.name}</b> · calcul automatique à partir des ventes enregistrées. Faible rotation : 2 unités sorties ou moins en 30 jours, avec du stock disponible.</div>
@@ -435,6 +435,7 @@ function Admin({c}){const{ST,flash,api,reload}=c;const smp=useMemo(sampleShops,[
  <div class="ct"><header class="tb"><div><div class="lb">Espace administrateur ZyQR</div><b style="font-size:18px">${NAV.find(n=>n[0]===view)[1]}</b></div>
  <div class="row" style="flex-wrap:wrap"><select aria-label="Boutique" value=${selV} onChange=${e=>setSel(e.target.value)}><option value="all">Toutes les boutiques</option>${SHOPS.map(z=>h`<option key=${z.id} value=${z.id}>${z.name}</option>`)}</select><button class="chip" onClick=${c.reload}>Actualiser</button><label class="pvl"><${Sw} on=${pv} f=${()=>setPv(!pv)}/>Aperçu fictif</label></div></header>
  ${pv&&h`<div class="pvb">APERÇU : DONNÉES FICTIVES, non enregistrées. Elles servent uniquement à juger le style.</div>`}
+ ${view==='dash'&&h`<div class="ban"><b>Command & <i>Control.</i></b><span>Manage. Monitor. Grow.</span></div>`}
  ${view==='dash'?(selV==='all'?grid:dash0):view==='shops'?shopsV:view==='stock'?stockV:view==='alerts'?alertsV:view==='hist'?(selShop&&!pv?h`<${Hist} key=${selShop.id} api=${api} sid=${selShop.id} mgr=${true}/>`:needShop):setV}</div>${zs&&h`<${Zero} c=${c} shop=${zs} x=${()=>setZs(null)}/>`}${es&&h`<${EditShop} c=${c} shop=${es} x=${()=>setEs(null)}/>`}${hs&&h`<${Modal} t=${'Historique · '+hs.name} x=${()=>setHs(null)}><${Hist} api=${api} sid=${hs.id} mgr=${true}/><//>`}</div>`}
 function Hist({api,sid,mgr,back}){
  const[tab,setTab]=useState('j'),[rows,setRows]=useState(null),[note,setNote]=useState(''),[err,setErr]=useState(''),[open,setOpen]=useState(''),[det,setDet]=useState({});
