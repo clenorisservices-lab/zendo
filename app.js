@@ -31,7 +31,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='2.11';const SUPPORT='';
+const VER='2.11.1';const SUPPORT='';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -130,9 +130,11 @@ const api=window.__ZyQR_API__||makeApi();
 if(window.__ZyQR_API__)window.__ZyQR_T={mapShop,diffOps,txRow,cashBal,buildCsv};
 function watch(T){const by={},out=[];let bad=0,late=0;T.forEach(x=>{if(String(x.flag||'').includes('apres_cloture'))late++;if(x.t!=='v')return;if(String(x.flag||'').includes('prix_anormal'))bad++;if(!x.item){out.push('Hors liste : '+(x.note||'vente libre')+' · '+fmt(x.amt)+' ('+(x.seller||'?')+')');return}const d=x.lp?x.lp*(x.qty||0)-x.amt:0;if(d>0)by[x.seller||'?']=(by[x.seller||'?']||0)+d});
  return[...Object.keys(by).map(k=>'Remises de '+k+' : '+fmt(by[k])),...(late?['Opérations après la clôture : '+late]:[]),...(bad?['Prix anormaux signalés par le serveur : '+bad]:[]),...out]}
+function Tiles({c}){const T=[['Mes Ventes',fmt(c.tot),'#1D6FE5','ops'],['Mon Stock',c.S.items.length+' articles','#0E9F6E','stock'],['Mes Dettes',fmt(c.dueC),'#F28C13','debt'],...(c.mgr?[['Historique','Voir','#5B3FE0','hist']]:[])];
+ return h`<div class="card"><b>Bonjour, ${(c.me&&c.me.name)||''}</b><div class="lb">Bienvenue sur ZyQR</div></div><div class="tls">${T.map(([t,v,col,to])=>h`<button key=${to} style=${'background:'+col} onClick=${()=>c.go(to)}><span>${t}</span><b>${v}</b></button>`)}</div>`}
 function Home({c}){const{S,T,tot,exp,profit,byc,alerts,dueC}=c,goal=S.goal!=null?S.goal:400000,pct=goal>0?Math.min(100,tot/goal*100):0;
  const rec=[...T].sort((a,b)=>b.ts-a.ts).slice(0,6),lab=x=>x.t==='v'?(c.nm(x.item)||'Vente')+(x.qty?' × '+x.qty:''):x.note;
- return h`<${F}>
+ return h`<${F}><${Tiles} c=${c}/>
  ${c.mgr&&c.S.items.some(i=>i.q<0)&&h`<div class="card"><div class="lb">Stock négatif à vérifier</div>${c.S.items.filter(i=>i.q<0).map(i=>h`<div key=${i.id}>${i.n} : ${i.q}</div>`)}</div>`}${c.mgr&&watch(T).length>0&&h`<div class="card"><div class="lb">À surveiller aujourd’hui</div>${watch(T).map((l,n)=>h`<div key=${n}>${l}</div>`)}</div>`}
  <div class="card nvc"><div class="lb">Ventes du jour</div><div class="big lm">${fmt(tot)}</div>
  <div class="bar" style="margin:10px 0 6px"><i style=${'width:'+pct+'%'}/></div><div class="lb">${goal>0?Math.round(pct)+' % de l’objectif ('+fmt(goal)+')':'Objectif du jour non défini'}</div>
@@ -345,8 +347,10 @@ function Staff({c,shop}){const{api,flash,reload}=c;const[open,setOpen]=useState(
   <label>Nom</label><input value=${f.name} onChange=${e=>setF({...f,name:e.target.value})}/><label>Numéro de téléphone</label><input inputMode="tel" value=${f.phone} onChange=${e=>setF({...f,phone:e.target.value})}/>
   <label>Code (6 chiffres)</label><div class="row"><input inputMode="numeric" maxLength="6" value=${f.code} onChange=${e=>setF({...f,code:e.target.value.replace(/\D/g,'')})}/><button class="chip" onClick=${()=>setF({...f,code:genCode()})}>Générer</button></div>
   <div style="margin-top:10px"><button class="btn" disabled=${bz} onClick=${add}>Créer le compte</button></div></div></div>`}</div>`}
-function Login({go,bz,err}){const[p,setP]=useState(localStorage.getItem('zendo-last-phone')||''),[cd,setCd]=useState('');const sub=()=>go(p,cd);
- return h`<div class="app lgn"><div class="card" style="margin:auto;width:92%;max-width:380px;padding:22px"><img class="lg2" src=${LOGO} alt="ZyQR"/><div class="sl">Beyond Imagination</div><h3 style="text-align:center">Connexion</h3>
+function Login({go,bz,err}){const[p,setP]=useState(localStorage.getItem('zendo-last-phone')||''),[cd,setCd]=useState('');const sub=()=>go(p,cd);const[rl,setRl]=useState('');
+ useEffect(()=>{if(!rl)return;const fn=()=>setRl('');NAV.push(fn);return()=>NAV.drop(fn)},[!rl]);
+ if(!rl)return h`<div class="app pick"><div class="tile"><img src="zyqr-icon-192.png" alt=""/></div><div class="wm"><i>Z<small>y</small></i>QR</div><div class="sg">Beyond Imagination.</div>${[['Business Owner','o','store'],['Seller','s','home'],['Administrator','a','tune']].map(([t,k,i])=>h`<button key=${k} class=${'rb '+k} onClick=${()=>setRl(t)}><${Ic} n=${i}/>${t}</button>`)}<div class="vr">Version ${VER}</div></div>`;
+ return h`<div class="app lgn"><div class="card" style="margin:auto;width:92%;max-width:380px;padding:22px"><img class="lg2" src=${LOGO} alt="ZyQR"/><div class="sl">Beyond Imagination</div><h3 style="text-align:center">Connexion · ${rl}</h3><button class="chip" onClick=${()=>setRl('')}>Changer de profil</button>
  <label>Numéro de téléphone</label><input inputMode="tel" autoComplete="username" placeholder="6XX XX XX XX" value=${p} onChange=${e=>setP(e.target.value)}/>
  <label>Code à 6 chiffres</label><input type="password" inputMode="numeric" maxLength="6" autoComplete="current-password" value=${cd} onChange=${e=>setCd(e.target.value.replace(/\D/g,''))} onKeyDown=${e=>{if(e.key==='Enter')sub()}}/>
  ${err&&h`<div class="er">${err}</div>`}<div style="margin-top:14px"><button class="btn" disabled=${bz} onClick=${sub}>${bz?'Connexion…':'Se connecter'}</button></div>
@@ -426,12 +430,12 @@ function Admin({c}){const{ST,flash,api,reload}=c;const smp=useMemo(sampleShops,[
  const alertsV=h`<${Pnl} t=${'Alertes ('+alerts.length+')'}>${alerts.length?alerts.map(alertRow):h`<div class="lb">Rien à signaler.</div>`}<//>`;
  const setV=h`<${F}><div class="card"><h3>Mon compte</h3><div class="lb">${c.me.name} · Administrateur ZyQR</div><div style="margin-top:10px"><button class="btn" onClick=${c.openAcc}>Changer mon code ou me déconnecter</button></div></div>
   <div class="card"><h3>Données</h3><div class="lb">Les chiffres viennent de la base centrale. Dernière actualisation : ${c.last?hm(c.last):'—'}. L’écran se met à jour tout seul chaque minute.</div></div><//>`;
- const NAV=[['dash','Tableau de bord','grid'],['shops','Boutiques','store'],['stock','Stocks et rotation','box'],['alerts','Alertes','bell'],['settings','Paramètres','tune']];
+ const NAV=[['dash','Tableau de bord','grid'],['shops','Boutiques','store'],['stock','Stocks et rotation','box'],['alerts','Alertes','bell'],['hist','Historique','ops'],['settings','Paramètres','tune']];
  return h`<div class="adm"><aside class="sb"><img class="lg" src=${LOGO} alt="ZyQR"/>${NAV.map(([k,l,i])=>h`<button key=${k} class=${view===k?'on':''} onClick=${()=>setView(k)}><${Ic} n=${i} s=${18}/>${l}${k==='alerts'&&alerts.length>0?h`<span class="dot2">${alerts.length}</span>`:null}</button>`)}<div class="gr"></div><button onClick=${c.openAcc}><${Ic} n="lock" s=${18}/>Mon compte</button></aside>
  <div class="ct"><header class="tb"><div><div class="lb">Espace administrateur ZyQR</div><b style="font-size:18px">${NAV.find(n=>n[0]===view)[1]}</b></div>
  <div class="row" style="flex-wrap:wrap"><select aria-label="Boutique" value=${selV} onChange=${e=>setSel(e.target.value)}><option value="all">Toutes les boutiques</option>${SHOPS.map(z=>h`<option key=${z.id} value=${z.id}>${z.name}</option>`)}</select><button class="chip" onClick=${c.reload}>Actualiser</button><label class="pvl"><${Sw} on=${pv} f=${()=>setPv(!pv)}/>Aperçu fictif</label></div></header>
  ${pv&&h`<div class="pvb">APERÇU : DONNÉES FICTIVES, non enregistrées. Elles servent uniquement à juger le style.</div>`}
- ${view==='dash'?(selV==='all'?grid:dash0):view==='shops'?shopsV:view==='stock'?stockV:view==='alerts'?alertsV:setV}</div>${zs&&h`<${Zero} c=${c} shop=${zs} x=${()=>setZs(null)}/>`}${es&&h`<${EditShop} c=${c} shop=${es} x=${()=>setEs(null)}/>`}${hs&&h`<${Modal} t=${'Historique · '+hs.name} x=${()=>setHs(null)}><${Hist} api=${api} sid=${hs.id} mgr=${true}/><//>`}</div>`}
+ ${view==='dash'?(selV==='all'?grid:dash0):view==='shops'?shopsV:view==='stock'?stockV:view==='alerts'?alertsV:view==='hist'?(selShop&&!pv?h`<${Hist} key=${selShop.id} api=${api} sid=${selShop.id} mgr=${true}/>`:needShop):setV}</div>${zs&&h`<${Zero} c=${c} shop=${zs} x=${()=>setZs(null)}/>`}${es&&h`<${EditShop} c=${c} shop=${es} x=${()=>setEs(null)}/>`}${hs&&h`<${Modal} t=${'Historique · '+hs.name} x=${()=>setHs(null)}><${Hist} api=${api} sid=${hs.id} mgr=${true}/><//>`}</div>`}
 function Hist({api,sid,mgr,back}){
  const[tab,setTab]=useState('j'),[rows,setRows]=useState(null),[note,setNote]=useState(''),[err,setErr]=useState(''),[open,setOpen]=useState(''),[det,setDet]=useState({});
  const KEY='zendo-hist-'+sid,stamp=t=>new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -486,6 +490,7 @@ function App(){
  const refreshMe=async()=>{const n=await api.me();if(n&&n.role){setMe(n);try{localStorage.setItem('zendo-me-'+meRef.current.uid,JSON.stringify(n))}catch(e){}meRef.current={...n,uid:meRef.current.uid}}};
  const reach=async()=>{try{const k=new AbortController(),t=setTimeout(()=>k.abort(),3000),q=await fetch(SB_URL+'/auth/v1/health',{headers:{apikey:SB_KEY},cache:'no-store',signal:k.signal});clearTimeout(t);return q.ok}catch(e){return false}};
  const logout=async()=>{if(navigator.onLine===false||!(await reach())){flash('Déconnexion impossible sans Internet : tes données hors connexion seraient perdues.');return}await api.logout().catch(()=>{});Object.keys(localStorage).filter(k=>k.indexOf('zendo-')===0&&k!=='zendo-last-phone').forEach(k=>localStorage.removeItem(k));ob.current=[];fl.current=[];setSt({admin:false,cur:'',shops:[]});setSyn({n:0,f:0});setMe(null);meRef.current=null;setAcc(false);setTab('home');setPhase('out')};
+ useEffect(()=>{const s=document.getElementById('splash');if(!s)return;if(phase==='boot'||bz){s.hidden=false;return}const t=setTimeout(()=>{s.hidden=true},Math.max(0,1600-performance.now()));return()=>clearTimeout(t)},[phase,bz]);
  useEffect(()=>{act.current={flush,reload,refresh}});
  useEffect(()=>{(async()=>{const k=api.kept&&api.kept();const s=k&&k.user&&localStorage.getItem('zendo-cache-'+k.user.id)?k:await api.session().catch(()=>null);if(s)await enter(s.user.id);else setPhase('out')})()},[]);
  useEffect(()=>{const tick=()=>{const m=meRef.current;if(!m)return;m.role==='admin'?act.current.reload():act.current.flush()},on=()=>{setOnline(true);tick()},off=()=>setOnline(false),vis=()=>{if(document.visibilityState==='visible')tick()};
@@ -511,7 +516,7 @@ function App(){
   document.addEventListener('touchstart',ts,{passive:true});document.addEventListener('touchend',te,{passive:true});return()=>{document.removeEventListener('touchstart',ts);document.removeEventListener('touchend',te)}},[]);
  const rd=S.read||[],nb=nf.filter(n=>!rd.includes(n.id)).length,openN=()=>{setNu(nf.filter(n=>!rd.includes(n.id)).map(n=>n.id));up(()=>({read:nf.map(n=>n.id)}));setNt(true)},Scr={home:Home,ops:Sales,caisse:Cash,stock:Stocks,debt:Debts,hist:HistPage}[tab];
 
- const tabs=[['home','Accueil','home'],['ops','Opérations','ops'],['caisse','Caisse','cash'],['stock','Stocks','box'],['debt','Dettes','debt']];
+ const tabs=[['home','Accueil','home'],['ops','Opérations','ops'],['caisse','Caisse','cash'],['stock','Stocks','box'],['debt','Dettes','debt'],...(mgr?[['hist','Historique','ops']]:[])];
 
  if(phase==='boot')return h`<div class="app lgn"><div style="margin:auto;text-align:center"><img class="lg2" src=${LOGO} alt="ZyQR"/><div class="lb">Chargement…</div></div></div>`;
  if(phase==='out')return setupMode?h`<${Setup} done=${()=>{location.hash='';setErr('Compte administrateur ZyQR créé. Connecte-toi avec ton numéro et ton code.')}}/>`:h`<${Login} go=${doLogin} bz=${bz} err=${err}/>`;
