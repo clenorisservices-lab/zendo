@@ -138,3 +138,4 @@ input,select{background:#0A1A2E;color:var(--tx)}select option{background:#0A1A2E
 .who>img,.who>span{border-radius:12px}.who>img{object-fit:contain}
 .hd>.cov+div{flex:1 1 calc(100% - 110px);min-width:0}.hd small{text-transform:none}
 .mo{--card:#fff;--card2:#EAF0FA;--bd:#DCE5F3;--tx:#0A2038;--mu:#5B6B80;color:#0A2038;color-scheme:light}.mo .sh{background:#fff}.mo :is(input,select){background:#fff;color:#0A2038;border-color:#C9D6EA}.mo .gh,.mo .chip:not(.on){color:#0A2038;background:#EAF0FA}
+.rest{margin:8px 0;padding:12px;border-radius:12px;background:#FFF1E0;color:#0A2038;font-size:18px}.rest b{display:block;font-size:26px}

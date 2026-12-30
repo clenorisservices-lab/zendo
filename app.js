@@ -31,7 +31,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='2.11.7';const SUPPORT='';
+const VER='2.11.8';const SUPPORT='';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -210,13 +210,13 @@ function Ops({c}){const{S,up,flash}=c;
 function Cart({c}){const{S,up,flash}=c;
  const[q,setQ]=useState(''),[cart,setCart]=useState({}),[pr,setPr]=useState({}),[mode,setMode]=useState('cash'),[client,setClient]=useState(''),[phone,setPhone]=useState(''),[ref,setRef]=useState(''),[acct,setAcct]=useState(''),[seller,setSeller]=useState(S.sellers.includes(c.me&&c.me.name)?c.me.name:(S.sellers[0]||'')),[err,setErr]=useState('');
  const sold={};S.tx.forEach(x=>{if(x.t==='v'&&x.item)sold[x.item]=(sold[x.item]||0)+(x.qty||0)});
- const[ex,setEx]=useState([]),[hn,setHn]=useState(''),[hp,setHp]=useState(''),[hq,setHq]=useState('1'),[tt,setTt]=useState(''),[cp,setCp]=useState('');
+ const[ex,setEx]=useState([]),[hn,setHn]=useState(''),[hp,setHp]=useState(''),[hq,setHq]=useState('1'),[tt,setTt]=useState(''),[cp,setCp]=useState(''),[mo2,setMo2]=useState('mtn');
  const price=i=>(c.mgr||i.pmin>0)&&pr[i.id]!==undefined?+pr[i.id]:i.pu,lo=i=>c.mgr?0:(i.pmin>0?i.pmin:i.pu),lines=S.items.filter(i=>cart[i.id]>0),base=sum(lines,i=>price(i)*cart[i.id]),exTot=sum(ex,x=>x.p*x.q),total=base+exTot,due=tt?+tt:total,has=lines.length+ex.length>0;
  const addEx=()=>{if(!hn.trim()||!(+hp>0)||!(+hq>0))return setErr('Article hors liste : nom, prix et quantité requis.');setEx([...ex,{id:uid(),n:hn.trim(),p:+hp,q:+hq}]);setHn('');setHp('');setHq('1');setErr('')};
  const found=S.items.filter(i=>i.n.toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>(sold[b.id]||0)-(sold[a.id]||0)).slice(0,20);
  const list=[...lines,...found.filter(i=>!(cart[i.id]>0))];
  const set=(i,n)=>{n=Math.max(0,n);if(n>i.q){n=i.q;flash('Stock disponible : '+i.q)}setCart(o=>({...o,[i.id]:n}));setErr('')};
- const mm=mode==='mtn'||mode==='om',accs=S.accts.filter(a=>a.on&&a.op===mode),acc=(accs.find(a=>a.id===acct)||accs[0]||{}).id||'';
+ const part=+cp||0,split=mode!=='credit'&&part>0&&part<due,pm=mode==='cash'&&split?mo2:mode,mm=pm==='mtn'||pm==='om',accs=S.accts.filter(a=>a.on&&a.op===pm),acc=(accs.find(a=>a.id===acct)||accs[0]||{}).id||'';
  const save=()=>{const nm=client.trim();
   if(!has)return setErr('Ajoute au moins un article.');
   if(lines.some(i=>!(price(i)>0)))return setErr('Chaque article du panier doit avoir un prix.');
@@ -228,10 +228,10 @@ function Cart({c}){const{S,up,flash}=c;
   if(mm&&S.set.reqPhone&&!phone.trim())return setErr('Le numéro du client déposant est obligatoire.');
   if(mm&&S.set.reqRef&&!ref.trim())return setErr('La référence de transaction est obligatoire.');
   if(mode==='credit'&&!nm)return setErr('Indique le nom du client pour une vente à crédit.');
-  const cash=mm?+cp||0:0;if(cash>=due&&cash>0)return setErr('La part en espèces doit être inférieure à '+fmt(due)+'.');
+  if(mode!=='credit'&&part>due)return setErr('Le montant saisi dépasse le total de '+fmt(due)+'.');const cash=split?(mode==='cash'?part:due-part):0;
   const detail=[...lines.map(i=>cart[i.id]+' × '+i.n),...ex.map(x=>x.q+' × '+x.n)].join(', '),ts=Date.now(),pay=mm?{phone,ref,acct:acc,verified:!!ref.trim()}:{};
-  const txs=[...lines.map((i,k)=>{const amt=price(i)*cart[i.id]-red[k];return{id:uid(),t:'v',mode,item:i.id,qty:cart[i.id],amt,lp:i.pu,m:i.pa>0?amt-i.pa*cart[i.id]:0,ts,seller,client:nm,note:mode==='credit'?detail:'',...pay}}),
-   ...ex.map(x=>({id:uid(),t:'v',mode,qty:x.q,amt:x.p*x.q,m:0,ts,seller,client:nm,note:mode==='credit'?detail:x.q+' × '+x.n,...pay}))];
+  const txs=[...lines.map((i,k)=>{const amt=price(i)*cart[i.id]-red[k];return{id:uid(),t:'v',mode:pm,item:i.id,qty:cart[i.id],amt,lp:i.pu,m:i.pa>0?amt-i.pa*cart[i.id]:0,ts,seller,client:nm,note:mode==='credit'?detail:'',...pay}}),
+   ...ex.map(x=>({id:uid(),t:'v',mode:pm,qty:x.q,amt:x.p*x.q,m:0,ts,seller,client:nm,note:mode==='credit'?detail:x.q+' × '+x.n,...pay}))];
   const all=cash?splitCash(txs,cash):txs;
   up(s=>{let debts=s.debts;if(mode==='credit'){const ex=debts.find(d=>d.k==='c'&&d.name.toLowerCase()===nm.toLowerCase());
     debts=ex?debts.map(d=>d===ex?{...d,amt:d.amt+due,days:0,detail}:d):[...debts,{id:uid(),k:'c',name:nm,detail,amt:due,days:0,phone:''}]}
@@ -245,10 +245,12 @@ function Cart({c}){const{S,up,flash}=c;
   <button class="chip on" aria-label="Ajouter un" disabled=${i.q<=n} style=${i.q<=n?'opacity:.4':''} onClick=${()=>set(i,n+1)}>+</button></div>`})}</div>
  <div class="card"><label>Article hors liste</label><input placeholder="Nom" value=${hn} onChange=${e=>setHn(e.target.value)}/><div style="display:flex;gap:8px;margin-top:8px"><input inputMode="numeric" placeholder="Prix unitaire" value=${hp} onChange=${e=>setHp(num(e))}/><input inputMode="numeric" aria-label="Quantité hors liste" value=${hq} onChange=${e=>setHq(num(e))} style="width:70px"/><button class="chip on" onClick=${addEx}>Ajouter</button></div>
   ${ex.map(x=>h`<div class="it" key=${x.id}><div class="f1">${x.q} × ${x.n} · ${fmt(x.p*x.q)}</div><button class="chip" onClick=${()=>setEx(ex.filter(y=>y!==x))}>Retirer</button></div>`)}</div>
- ${has&&h`<div class="card"><label>Total convenu (facultatif)</label><input inputMode="numeric" placeholder=${total} value=${tt} onChange=${e=>setTt(num(e))}/><label>Mode de paiement</label><${Chips} o=${MODE_OPTS} v=${mode} f=${setMode}/>
+ ${has&&h`<div class="card"><label>Total convenu (facultatif)</label><input inputMode="numeric" placeholder=${total} value=${tt} onChange=${e=>setTt(num(e))}/><label>Mode de paiement</label><${Chips} o=${MODE_OPTS} v=${mode} f=${m=>{setMode(m);setCp('');setErr('')}}/>
+  ${mode!=='credit'&&h`<label>Montant payé en ${MODES[mode]} (vide = tout)</label><input inputMode="numeric" placeholder=${due} value=${cp} onChange=${e=>{setCp(num(e));setErr('')}}/>
+  ${part>due&&h`<div class="er">Dépasse le total de ${fmt(due)}</div>`}
+  ${split&&h`<div class="rest">Reste à payer : <b>${fmt(due-part)}</b></div>${mode==='cash'?h`<label>Payer le reste par</label><${Chips} o=${MODE_OPTS.filter(o=>o[0]==='mtn'||o[0]==='om')} v=${mo2} f=${setMo2}/>`:h`<div class="lb">Le reste est payé en espèces.</div>`}`}`}
   ${mm&&h`<label>Numéro du client / déposant</label><input inputMode="tel" value=${phone} onChange=${e=>setPhone(e.target.value)}/><label>Référence SMS (facultatif)</label><input value=${ref} onChange=${e=>setRef(e.target.value)}/><label>Compte de réception</label><select value=${acc} onChange=${e=>setAcct(e.target.value)}>${accs.map(a=>h`<option key=${a.id} value=${a.id}>${MODES[a.op]} · ${a.num}</option>`)}</select>`}
   ${mode==='credit'&&h`<label>Nom du client</label><input value=${client} onChange=${e=>setClient(e.target.value)}/>`}
-  ${mm&&h`<label>Dont payé en espèces (facultatif)</label><input inputMode="numeric" value=${cp} onChange=${e=>{setCp(num(e));setErr('')}}/>${+cp>0&&+cp<due&&h`<div class="lb">Espèces ${fmt(+cp)} + ${MODES[mode]} ${fmt(due-cp)}</div>`}`}
  <label>Vendeur</label><select disabled=${!c.mgr&&S.sellers.includes(c.me&&c.me.name)} value=${seller} onChange=${e=>setSeller(e.target.value)}>${S.sellers.map(x=>h`<option key=${x}>${x}</option>`)}</select></div>`}
  ${err&&h`<div class="er" style="margin-bottom:8px">${err}</div>`}
  <button class="btn" disabled=${!has} onClick=${save} style="position:sticky;bottom:0">Encaisser ${fmt(due)}</button><//>`}
