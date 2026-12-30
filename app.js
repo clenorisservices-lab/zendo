@@ -33,7 +33,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='2.11.11';const SUPPORT='';
+const VER='2.12';const SUPPORT='';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -96,6 +96,43 @@ function AdminTools({c}){const{api,flash}=c;const[acc,setAcc]=useState(null),[lo
  <div class="card"><h3>Sauvegarde</h3><div class="lb">Boutiques, articles, opérations, dettes et comptes, sans les codes. Garde ce fichier en lieu sûr.</div><button class="btn" style="margin-top:8px" disabled=${bz} onClick=${backup}>Télécharger la sauvegarde</button></div>
  <div class="card"><h3>Comptes et WhatsApp</h3><button class="btn gh" disabled=${bz} onClick=${accounts}>Voir tous les comptes</button>${acc&&acc.map(p=>h`<div key=${p.id} style="border-top:1px solid var(--bd);padding-top:8px;margin-top:8px"><b>${p.full_name}</b> · ${p.role}<${Sheet} c=${c} p=${p} done=${accounts}/></div>`)}</div>
  <div class="card"><h3>Journal d’activité</h3><button class="btn gh" disabled=${bz} onClick=${()=>run(async()=>setLog(await api.journal()))}>Voir les 30 dernières actions</button>${log&&(log.length?log.map(l=>h`<div class="it" key=${l.id}><div class="f1">${l.action} · ${l.entity}<div class="lb">${new Date(l.created_at).toLocaleString('fr-FR')}</div></div></div>`):h`<div class="lb">Aucune action enregistrée.</div>`)}</div>`}
+// Tableau de bord : totaux calcules par la base, meme ecran pour l'administrateur et le patron
+function HBars({rows,color}){const t=sum(rows,r=>r[1]);const mx=Math.max(1,...rows.map(r=>r[1]));
+ return !t?h`<div class="lb">Aucune donnée sur cette période.</div>`:h`<div>${rows.map(([n,v])=>h`<div class="hb" key=${n}><div class="row sp"><span>${n}</span><b>${fmt(v)} · ${Math.round(v*100/t)} %</b></div><i style=${'width:'+Math.max(0,v*100/mx)+'%;background:'+(color||'#0A2A5E')}></i></div>`)}</div>`}
+function Curve({s}){if(!s.length)return h`<div class="lb">Aucune vente sur cette période.</div>`;
+ let a=0,b=0;const P=s.map(x=>[a+=+x.ca,b+=+x.m]),mx=Math.max(1,a),X=i=>P.length<2?150:i*300/(P.length-1),Y=v=>100-Math.max(0,v)*95/mx,line=k=>(P.length<2?[P[0],P[0]]:P).map((p,i)=>(P.length<2?i*300:X(i))+','+Y(p[k])).join(' ');
+ return h`<div><svg viewBox="0 0 300 102" style="width:100%"><polyline points=${line(0)} fill="none" stroke="#0A2A5E" stroke-width="2.5"/><polyline points=${line(1)} fill="none" stroke="#0E9F6E" stroke-width="2.5"/></svg><div class="row sp lb"><span>${s[0].d}</span><span>${s[s.length-1].d}</span></div><div class="lb">Bleu : ventes cumulées ${fmt(a)}. Vert : marge connue ${fmt(b)}.</div></div>`}
+function Dash({c,fixed}){const{api,flash,me}=c,adm=me.role==='admin';
+ const shop=fixed||'',[per,setPer]=useState('all'),[from,setFrom]=useState(''),[to,setTo]=useState(''),[D,setD]=useState(null),[er,setEr]=useState(''),[sort,setSort]=useState('ca'),[items,setItems]=useState([]),[loss,setLoss]=useState({item:'',q:'',r:'casse'}),[bz,setBz]=useState(false),[n,setN]=useState(0);
+ const ago=d=>new Date(Date.now()-d*864e5).toLocaleDateString('en-CA',{timeZone:'Africa/Douala'});
+ const range=per==='all'?[null,null]:per==='c'?[from||null,to||null]:[ago(+per),ago(0)];
+ const sid=adm?shop:me.shop_id;
+ useEffect(()=>{let on=true;setEr('');api.dashboard(adm?shop:null,range[0],range[1]).then(d=>{if(on)setD(d)}).catch(()=>{if(on)setEr('Tableau de bord indisponible : vérifie ta connexion.')});return()=>{on=false}},[shop,per,from,to,n]);
+ useEffect(()=>{if(sid)api.dashItems(sid).then(setItems).catch(()=>{});else setItems([])},[sid,n]);
+ const run=async(f,ok)=>{setBz(true);try{await f();flash(ok);setN(n+1)}catch(e){flash('Action impossible : '+(e.message||'connexion'))}setBz(false)};
+ const filters=h`<div class="row dflt"><select aria-label="Période" value=${per} onChange=${e=>setPer(e.target.value)}>${[['all','Depuis la création'],['0','Aujourd’hui'],['6','7 jours'],['29','30 jours'],['c','Plage personnalisée']].map(([k,l])=>h`<option key=${k} value=${k}>${l}</option>`)}</select></div>
+ ${per==='c'&&h`<div class="row"><input type="date" aria-label="Du" value=${from} onChange=${e=>setFrom(e.target.value)}/><input type="date" aria-label="Au" value=${to} onChange=${e=>setTo(e.target.value)}/></div>`}
+ <div class="lb">Période : ${range[0]||'création'} → ${range[1]||'aujourd’hui'}</div>`;
+ if(!D)return h`<div>${filters}<div class="card lb">${er||'Chargement…'}</div></div>`;
+ const v=k=>+D[k]||0,unk=v('ca')-v('known'),lost=v('losses')+v('gaps'),net=v('margin')-v('expenses')-lost,cogs=v('known')-v('margin'),pct=(a,b)=>b>0?Math.round(a*1000/b)/10:0;
+ const K=[['Chiffre d’affaires',fmt(v('ca')),adm&&!shop?D.shops.length+' boutique(s)':'Ventes','#1D4ED8'],['Bénéfice net estimé',fmt(net),'Marge '+pct(net,v('known'))+' % du connu','#0E9F6E'],['Pertes et écarts',fmt(lost),'Casse, périmés, caisse','#FF7A00'],['Créances clients',fmt(v('due')),'Recouvré '+pct(v('repaid'),v('repaid')+v('due'))+' % (cumul)','#5B3FE0']];
+ const pyr=[['Pertes et écarts',lost,'#FF7A00'],['Dépenses',v('expenses'),'#5B3FE0'],['Bénéfice net',net,'#0E9F6E'],['Coût d’achat',cogs,'#0A2A5E']];
+ const S=[...D.shops].sort((x,y)=>sort==='name'?x.name.localeCompare(y.name):y[sort]-x[sort]);
+ const pdfOut=()=>{const line=(a,b)=>a.padEnd(34).slice(0,34)+b;const L=['Période : '+(range[0]||'création')+' -> '+(range[1]||"aujourd'hui"),'',...K.map(k=>line(k[0],k[1])),line('Ventes sans coût (bénéfice N/D)',fmt(unk)),'','Boutique              Ventes          Net             Pertes',...S.map(s=>s.name.slice(0,20).padEnd(22)+fmt(s.ca).padEnd(16)+fmt(s.net).padEnd(16)+fmt(s.pertes))];
+  const f=new File([makePdf('ZyQR - Tableau de bord',L)],'zyqr-tableau-de-bord.pdf',{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()}};
+ return h`<div class="db">${filters}${er&&h`<div class="er">${er}</div>`}<div class="lb">Calculé à ${new Date(D.at).toLocaleTimeString('fr-FR')}</div>
+ <div class="kg">${K.map(([t,val,s,col])=>h`<div class="kc" key=${t} style=${'border-left-color:'+col}><span>${t}</span><b style=${'color:'+(String(val).startsWith('-')?'#B91C1C':col)}>${val}</b><small>${s}</small></div>`)}</div>
+ ${unk>0&&h`<div class="card"><b>À régulariser : ${fmt(unk)}</b><div class="lb">Ventes hors liste ou sans prix d’achat. Leur bénéfice est inconnu (N/D).</div></div>`}
+ <div class="card"><h3>Ventes et marge</h3><${Curve} s=${D.series}/></div>
+ <div class="card"><h3>Coûts et rentabilité</h3>${v('known')||lost||v('expenses')?pyr.map(([t,val,col],i)=>h`<div class="py" key=${t}><i style=${'width:'+(34+i*22)+'%;background:'+col}></i><span>${t} : <b>${fmt(val)}</b>${v('known')>0?' ('+pct(val,v('known'))+' %)':''}</span></div>`):h`<div class="lb">Aucune donnée sur cette période.</div>`}<div class="lb">Pourcentages des ventes à coût connu : ${fmt(v('known'))}.</div></div>
+ <div class="card"><h3>Modes de règlement</h3><${HBars} rows=${Object.entries(D.modes).map(([k,x])=>[MODES[k]||k,+x])} color="#FF7A00"/></div>
+ ${adm&&!shop&&h`<div class="card"><h3>Ventes par boutique</h3><${HBars} rows=${D.shops.map(s=>[s.name,+s.ca])}/></div>`}
+ <div class="card"><h3>Ventes par catégorie</h3><${HBars} rows=${D.cats.map(x=>[x.n,+x.v])} color="#0E9F6E"/></div>
+ <div class="card"><h3>10 articles les plus vendus</h3><${HBars} rows=${D.top.map(x=>[x.n,+x.v])}/></div>
+ <div class="card"><h3>Comparatif des boutiques</h3><div style="overflow-x:auto"><table class="tb2"><tr>${[['name','Boutique'],['ca','Ventes'],['net','Net'],['pertes','Pertes']].map(([k,l])=>h`<th key=${k} onClick=${()=>setSort(k)}>${l}${sort===k?' ▾':''}</th>`)}<th>Dernière synchro</th></tr>${S.map(s=>h`<tr key=${s.id}><td>${s.name}${s.active?'':' (inactive)'}</td><td>${fmt(s.ca)}</td><td>${fmt(s.net)}</td><td>${fmt(s.pertes)}</td><td>${s.sync?new Date(s.sync).toLocaleString('fr-FR'):'jamais'}</td></tr>`)}</table></div><button class="btn" style="margin-top:8px" onClick=${pdfOut}>Exporter en PDF</button></div>
+ ${sid?h`<div class="card"><h3>Déclarer une perte</h3><select value=${loss.item} onChange=${e=>setLoss({...loss,item:e.target.value})}><option value="">Choisir un article</option>${items.map(i=>h`<option key=${i.id} value=${i.id}>${i.name} (${i.qty})</option>`)}</select><div class="row"><input inputMode="numeric" placeholder="Quantité" value=${loss.q} onChange=${e=>setLoss({...loss,q:e.target.value.replace(/\D/g,'')})}/><select value=${loss.r} onChange=${e=>setLoss({...loss,r:e.target.value})}><option value="casse">Casse</option><option value="perime">Périmé</option></select></div>
+  <button class="btn" style="margin-top:8px" disabled=${bz||!loss.item||!+loss.q} onClick=${()=>run(async()=>{await api.loss(sid,loss.item,+loss.q,loss.r);setLoss({item:'',q:'',r:'casse'});window.dispatchEvent(new Event('online'))},'Perte enregistrée')}>Enregistrer la perte</button></div>
+ <div class="card"><h3>Catégories des articles</h3>${!items.length&&h`<div class="lb">Aucun article.</div>`}${items.map(i=>h`<div class="row sp" key=${i.id}><span>${i.name}</span><input style="max-width:150px" list="cats" placeholder="Catégorie" defaultValue=${i.category||''} onBlur=${e=>{const x=e.target.value.trim();if(x!==(i.category||''))run(()=>api.setCategory(i.id,x),'Catégorie enregistrée')}}/></div>`)}<datalist id="cats">${['Alimentaire','Boissons','Hygiène','Électroménager','Habillement','Divers'].map(x=>h`<option key=${x} value=${x}></option>`)}</datalist></div>`:h`<div class="card lb">Choisis une boutique pour déclarer une perte ou classer ses articles.</div>`}</div>`}
 function Reports({c}){const{me,api,flash}=c;const[days,setDays]=useState(1),[file,setFile]=useState(null),[bz,setBz]=useState(false);
  const prep=async k=>{setBz(true);setFile(null);try{const r=await api.exportRows(me.role==='admin'?null:me.shop_id,days);if(!r.tx.length)flash('Aucune opération sur cette période');else setFile(makeReport(k,buildCsv(r),days))}catch(e){flash('Rapport impossible : vérifie ta connexion')}setBz(false)};
  const down=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
@@ -123,6 +160,10 @@ function makeApi(){
   accounts:async()=>must(sb.from('profiles').select('id,full_name,role,phone,email,city,district,whatsapp,whatsapp_confirmed_at,zyqr_id').order('full_name')),
   journal:async()=>must(sb.from('audit_log').select('id,action,entity,created_at').order('id',{ascending:false}).limit(30)),
   backup:async()=>{const t={};for(const[n,cols]of[['shops','*'],['items','*'],['transactions','*'],['debts','*'],['daily_closures','*'],['payment_accounts','*'],['stock_movements','*'],['profiles','id,shop_id,role,full_name,phone,email,city,district,whatsapp,zyqr_id']]){const r=[];for(let i=0;;i+=1000){const p=await must(sb.from(n).select(cols).order('id').range(i,i+999));r.push(...p);if(p.length<1000)break}t[n]=r}return{date:new Date().toISOString(),tables:t}},
+  dashboard:async(s,a,b)=>must(sb.rpc('dashboard',{p_shop:s||null,p_from:a,p_to:b})),
+  dashItems:async s=>must(sb.from('items').select('id,name,qty,category').eq('shop_id',s).order('name')),
+  loss:async(s,item,q,reason)=>{await must(sb.from('stock_movements').insert({id:crypto.randomUUID(),shop_id:s,item_id:item,delta:-q,reason}))},
+  setCategory:async(id,v)=>{await must(sb.from('items').update({category:v||null}).eq('id',id))},
   confirmWa:async id=>{const{error}=await sb.rpc('confirm_whatsapp',{p_id:id});if(error)throw error},
   myPhoto:async uid=>((await must(sb.from('profiles').select('photo').eq('id',uid).single())).photo||''),
   setPhoto:async(p,phone)=>{const{error}=await sb.rpc('set_photo',{p_photo:p,p_phone:phone||null});if(error)throw error},
@@ -173,7 +214,7 @@ if(window.__ZyQR_API__)window.__ZyQR_T={mapShop,diffOps,txRow,cashBal,buildCsv};
 function watch(T){const by={},out=[];let bad=0,late=0;T.forEach(x=>{if(String(x.flag||'').includes('apres_cloture'))late++;if(x.t!=='v')return;if(String(x.flag||'').includes('prix_anormal'))bad++;if(!x.item){out.push('Hors liste : '+(x.note||'vente libre')+' · '+fmt(x.amt)+' ('+(x.seller||'?')+')');return}const d=x.lp&&x.qty?x.lp*x.qty-x.amt-(x.so||0):0;if(d>0)by[x.seller||'?']=(by[x.seller||'?']||0)+d});
  return[...Object.keys(by).map(k=>'Remises de '+k+' : '+fmt(by[k])),...(late?['Opérations après la clôture : '+late]:[]),...(bad?['Prix anormaux signalés par le serveur : '+bad]:[]),...out]}
 function Tiles({c}){const T=[['Mes Ventes',fmt(c.tot),'#1D6FE5','ops'],['Mon Stock',c.S.items.length+' articles','#0E9F6E','stock'],['Mes Dettes',fmt(c.dueC),'#F28C13','debt'],...(c.mgr?[['Historique','Voir','#5B3FE0','hist']]:[])];
- return h`<div class="card"><b>Bonjour, ${(c.me&&c.me.name)||''}</b><div class="lb">Bienvenue sur ZyQR</div></div><div class="tls">${T.map(([t,v,col,to])=>h`<button key=${to} style=${'background:'+col} onClick=${()=>c.go(to)}><span>${t}</span><b>${v}</b></button>`)}</div>`}
+ return h`<div class="card"><b>Bonjour, ${(c.me&&c.me.name)||''}</b><div class="lb">Bienvenue sur ZyQR</div></div>${c.mgr&&h`<button class="btn dbb" onClick=${()=>c.go('dash')}>Tableau de bord complet</button>`}<div class="tls">${T.map(([t,v,col,to])=>h`<button key=${to} style=${'background:'+col} onClick=${()=>c.go(to)}><span>${t}</span><b>${v}</b></button>`)}</div>`}
 function Home({c}){const{S,T,tot,exp,profit,byc,alerts,dueC}=c,goal=S.goal!=null?S.goal:400000,pct=goal>0?Math.min(100,tot/goal*100):0;
  const rec=[...T].sort((a,b)=>b.ts-a.ts).slice(0,6),lab=x=>x.t==='v'?(c.nm(x.item)||'Vente')+(x.qty?' × '+x.qty:''):x.note;
  return h`<${F}><${Tiles} c=${c}/>
@@ -443,7 +484,7 @@ function Account({c,x}){const{me,syn,logout,api,flash}=c;const[my,setMy]=useStat
  ${me.role!=='seller'&&h`<${Reports} c=${c}/>`}<div class="lb" style="margin-top:12px">Pour l’installer comme une application : sur Android, menu du navigateur puis « Ajouter à l’écran d’accueil » ; sur iPhone, bouton Partager puis « Sur l’écran d’accueil ».</div>
  <div style="margin-top:14px"><button class="btn gh" onClick=${logout}>Se déconnecter</button></div><//>`}
 function Admin({c}){const{ST,flash,api,reload}=c;const smp=useMemo(sampleShops,[]);
- const[cf,setCf]=useState(false),[dt,setDt]=useState(NOD),[ph,setPh]=useState(''),[view,setView]=useState('dash'),[sel,setSel]=useState('all'),[pv,setPv]=useState(false),[p1,setP1]=useState(''),[p2,setP2]=useState(''),[zo,setZo]=useState(false),[nn,setNn]=useState(''),[nf0,setNf0]=useState('0'),[ng,setNg]=useState('0'),[dl,setDl]=useState(''),[po,setPo]=useState({name:'',phone:'',code:genCode()}),[cred,setCred]=useState(null),[zs,setZs]=useState(null),[es,setEs]=useState(null),[hs,setHs]=useState(null),[bz,setBz]=useState(false);
+ const[vj,setVj]=useState(false),[cf,setCf]=useState(false),[dt,setDt]=useState(NOD),[ph,setPh]=useState(''),[view,setView]=useState('dash'),[sel,setSel]=useState('all'),[pv,setPv]=useState(false),[p1,setP1]=useState(''),[p2,setP2]=useState(''),[zo,setZo]=useState(false),[nn,setNn]=useState(''),[nf0,setNf0]=useState('0'),[ng,setNg]=useState('0'),[dl,setDl]=useState(''),[po,setPo]=useState({name:'',phone:'',code:genCode()}),[cred,setCred]=useState(null),[zs,setZs]=useState(null),[es,setEs]=useState(null),[hs,setHs]=useState(null),[bz,setBz]=useState(false);
  useEffect(()=>{if(view==='dash')return;const fn=()=>setView('dash');NAV.push(fn);return()=>NAV.drop(fn)},[view==='dash']);
  const SHOPS=pv?smp:ST.shops,selShop=SHOPS.find(z=>z.id===sel)||(SHOPS.length===1?SHOPS[0]:null),selV=selShop?selShop.id:'all',SH=selShop?[selShop]:SHOPS;
  const now=Date.now(),b=day0(),days=[0,1,2,3,4,5,6].map(i=>b-(6-i)*864e5),inDay=(ts,i)=>ts>=days[i]&&ts<days[i]+864e5,lab7=days.map(d=>new Date(d).toLocaleDateString('fr-FR',{weekday:'short'}));
@@ -505,7 +546,8 @@ function Admin({c}){const{ST,flash,api,reload}=c;const smp=useMemo(sampleShops,[
  <div class="row" style="flex-wrap:wrap"><select aria-label="Boutique" value=${selV} onChange=${e=>setSel(e.target.value)}><option value="all">Toutes les boutiques</option>${SHOPS.map(z=>h`<option key=${z.id} value=${z.id}>${z.name}</option>`)}</select><button class="chip" onClick=${c.reload}>Actualiser</button><label class="pvl"><${Sw} on=${pv} f=${()=>setPv(!pv)}/>Aperçu fictif</label></div></header>
  ${pv&&h`<div class="pvb">APERÇU : DONNÉES FICTIVES, non enregistrées. Elles servent uniquement à juger le style.</div>`}
  
- ${view==='dash'?(selV==='all'?grid:dash0):view==='shops'?shopsV:view==='stock'?stockV:view==='alerts'?alertsV:view==='hist'?(selShop&&!pv?h`<${Hist} key=${selShop.id} api=${api} sid=${selShop.id} mgr=${true}/>`:needShop):setV}</div>${zs&&h`<${Zero} c=${c} shop=${zs} x=${()=>setZs(null)}/>`}${es&&h`<${EditShop} c=${c} shop=${es} x=${()=>setEs(null)}/>`}${hs&&h`<${Modal} t=${'Historique · '+hs.name} x=${()=>setHs(null)}><${Hist} api=${api} sid=${hs.id} mgr=${true}/><//>`}</div>`}
+ ${view==='dash'&&h`<${Dash} c=${c} fixed=${selV==='all'?'':selV}/><button class="btn gh" style="margin:10px 0" onClick=${()=>setVj(!vj)}>${vj?'Masquer':'Voir'} la vue du jour</button>`}
+ ${view==='dash'?(!vj?null:selV==='all'?grid:dash0):view==='shops'?shopsV:view==='stock'?stockV:view==='alerts'?alertsV:view==='hist'?(selShop&&!pv?h`<${Hist} key=${selShop.id} api=${api} sid=${selShop.id} mgr=${true}/>`:needShop):setV}</div>${zs&&h`<${Zero} c=${c} shop=${zs} x=${()=>setZs(null)}/>`}${es&&h`<${EditShop} c=${c} shop=${es} x=${()=>setEs(null)}/>`}${hs&&h`<${Modal} t=${'Historique · '+hs.name} x=${()=>setHs(null)}><${Hist} api=${api} sid=${hs.id} mgr=${true}/><//>`}</div>`}
 function Hist({api,sid,mgr,back}){
  const[tab,setTab]=useState('j'),[rows,setRows]=useState(null),[note,setNote]=useState(''),[err,setErr]=useState(''),[open,setOpen]=useState(''),[det,setDet]=useState({});
  const KEY='zendo-hist-'+sid,stamp=t=>new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
@@ -596,7 +638,7 @@ function App(){
   const te=e=>{if(!ok)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*2||Date.now()-t0>700)return;const d={dir:dx<0?1:-1,h:false};window.dispatchEvent(new CustomEvent('zswipe',{detail:d}));
    if(!d.h)setTab(cur=>{const o=['home','ops','caisse','stock','debt'],i=o.indexOf(cur),n=i+d.dir;return i<0||n<0||n>=o.length?cur:o[n]})};
   document.addEventListener('touchstart',ts,{passive:true});document.addEventListener('touchend',te,{passive:true});return()=>{document.removeEventListener('touchstart',ts);document.removeEventListener('touchend',te)}},[]);
- const rd=S.read||[],nb=nf.filter(n=>!rd.includes(n.id)).length,openN=()=>{setNu(nf.filter(n=>!rd.includes(n.id)).map(n=>n.id));up(()=>({read:nf.map(n=>n.id)}));setNt(true)},Scr={home:Home,ops:Sales,caisse:Cash,stock:Stocks,debt:Debts,hist:HistPage}[tab];
+ const rd=S.read||[],nb=nf.filter(n=>!rd.includes(n.id)).length,openN=()=>{setNu(nf.filter(n=>!rd.includes(n.id)).map(n=>n.id));up(()=>({read:nf.map(n=>n.id)}));setNt(true)},Scr={home:Home,ops:Sales,caisse:Cash,stock:Stocks,debt:Debts,hist:HistPage,dash:Dash}[tab];
 
  const tabs=[['home','Accueil','home'],['ops','Opérations','ops'],['caisse','Caisse','cash'],['stock','Stocks','box'],['debt','Dettes','debt'],...(mgr?[['hist','Historique','ops']]:[])];
 
