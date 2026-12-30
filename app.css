@@ -139,3 +139,5 @@ input,select{background:#0A1A2E;color:var(--tx)}select option{background:#0A1A2E
 .hd>.cov+div{flex:1 1 calc(100% - 110px);min-width:0}.hd small{text-transform:none}
 .mo{--card:#fff;--card2:#EAF0FA;--bd:#DCE5F3;--tx:#0A2038;--mu:#5B6B80;color:#0A2038;color-scheme:light}.mo .sh{background:#fff}.mo :is(input,select){background:#fff;color:#0A2038;border-color:#C9D6EA}.mo .gh,.mo .chip:not(.on){color:#0A2038;background:#EAF0FA}
 .rest{margin:8px 0;padding:12px;border-radius:12px;background:#FFF1E0;color:#0A2038;font-size:18px}.rest b{display:block;font-size:26px}
+.st{display:inline-block;padding:2px 9px;border-radius:99px;font-weight:700;font-size:11px}.st.ok{background:#DCF5E6;color:#0B7A37}.st.wait{background:#FFE8CC;color:#8A4B00}.st.off{background:#E3E8F0;color:#3A475C}.st.bad{background:#FDE2E2;color:#B91C1C}
+.lo{position:fixed;inset:0;z-index:98;background:#0A2038B0;display:flex;align-items:center;justify-content:center;padding:20px}.lo>div{background:#fff;color:#0A2038;border-radius:16px;padding:20px;width:100%;max-width:340px}.lo .btn{width:100%;margin-top:8px}.lo .btn.gh{background:#EAF0FA;color:#0A2038}

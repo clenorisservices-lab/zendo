@@ -33,7 +33,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='2.11.9';const SUPPORT='';
+const VER='2.11.11';const SUPPORT='';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -220,10 +220,13 @@ function Ops({c}){const{S,up,flash}=c;
  ${err&&h`<div class="er">${err}</div>`}</div>
  <button class="btn" onClick=${save}>Enregistrer</button><//>`}
 
-function Cart({c}){const{S,up,flash}=c;
- const[q,setQ]=useState(''),[cart,setCart]=useState({}),[pr,setPr]=useState({}),[mode,setMode]=useState('cash'),[client,setClient]=useState(''),[phone,setPhone]=useState(''),[ref,setRef]=useState(''),[acct,setAcct]=useState(''),[seller,setSeller]=useState(S.sellers.includes(c.me&&c.me.name)?c.me.name:(S.sellers[0]||'')),[err,setErr]=useState('');
+// Panier non encaisse : garde sur le telephone, separe par compte et boutique
+function useDraft(key,init){const[v,set]=useState(()=>{try{const x=localStorage.getItem(key);return x?JSON.parse(x):init}catch(e){return init}});
+ useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(v))}catch(e){}},[key,v]);return[v,set]}
+function Cart({c}){const{S,up,flash}=c;const DK='zyqr-draft-'+((c.me&&c.me.uid)||'')+'-'+((c.me&&c.me.shop_id)||S.shop)+'-';
+ const[q,setQ]=useState(''),[cart,setCart]=useDraft(DK+'cart',{}),[pr,setPr]=useDraft(DK+'pr',{}),[mode,setMode]=useDraft(DK+'mode','cash'),[client,setClient]=useDraft(DK+'client',''),[phone,setPhone]=useState(''),[ref,setRef]=useState(''),[acct,setAcct]=useState(''),[seller,setSeller]=useState(S.sellers.includes(c.me&&c.me.name)?c.me.name:(S.sellers[0]||'')),[err,setErr]=useState('');
  const sold={};S.tx.forEach(x=>{if(x.t==='v'&&x.item)sold[x.item]=(sold[x.item]||0)+(x.qty||0)});
- const[ex,setEx]=useState([]),[hn,setHn]=useState(''),[hp,setHp]=useState(''),[hq,setHq]=useState('1'),[tt,setTt]=useState(''),[cp,setCp]=useState(''),[mo2,setMo2]=useState('mtn');
+ const[ex,setEx]=useDraft(DK+'ex',[]),[hn,setHn]=useState(''),[hp,setHp]=useState(''),[hq,setHq]=useState('1'),[tt,setTt]=useDraft(DK+'tt',''),[cp,setCp]=useDraft(DK+'cp',''),[mo2,setMo2]=useDraft(DK+'mo2','mtn');
  const price=i=>(c.mgr||i.pmin>0)&&pr[i.id]!==undefined?+pr[i.id]:i.pu,lo=i=>c.mgr?0:(i.pmin>0?i.pmin:i.pu),lines=S.items.filter(i=>cart[i.id]>0),base=sum(lines,i=>price(i)*cart[i.id]),exTot=sum(ex,x=>x.p*x.q),total=base+exTot,due=tt?+tt:total,has=lines.length+ex.length>0;
  const addEx=()=>{if(!hn.trim()||!(+hp>0)||!(+hq>0))return setErr('Article hors liste : nom, prix et quantité requis.');setEx([...ex,{id:uid(),n:hn.trim(),p:+hp,q:+hq}]);setHn('');setHp('');setHq('1');setErr('')};
  const found=S.items.filter(i=>i.n.toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>(sold[b.id]||0)-(sold[a.id]||0)).slice(0,20);
@@ -240,14 +243,14 @@ function Cart({c}){const{S,up,flash}=c;
   if(mm&&!acc)return setErr('Aucun numéro de réception actif : ajoute-le dans Caisse > Paramètres.');
   if(mm&&S.set.reqPhone&&!phone.trim())return setErr('Le numéro du client déposant est obligatoire.');
   if(mm&&S.set.reqRef&&!ref.trim())return setErr('La référence de transaction est obligatoire.');
-  if(mode==='credit'&&!nm)return setErr('Indique le nom du client pour une vente à crédit.');
+  if(pm==='credit'&&!nm)return setErr('Indique le nom du client pour une vente à crédit.');
   if(mode!=='credit'&&part>due)return setErr('Le montant saisi dépasse le total de '+fmt(due)+'.');const cash=split?(mode==='cash'?part:due-part):0;
   const detail=[...lines.map(i=>cart[i.id]+' × '+i.n),...ex.map(x=>x.q+' × '+x.n)].join(', '),ts=Date.now(),pay=mm?{phone,ref,acct:acc,verified:!!ref.trim()}:{};
-  const txs=[...lines.map((i,k)=>{const amt=price(i)*cart[i.id]-red[k];return{id:uid(),t:'v',mode:pm,item:i.id,qty:cart[i.id],amt,lp:i.pu,m:i.pa>0?amt-i.pa*cart[i.id]:0,ts,seller,client:nm,note:mode==='credit'?detail:'',...pay}}),
-   ...ex.map(x=>({id:uid(),t:'v',mode:pm,qty:x.q,amt:x.p*x.q,m:0,ts,seller,client:nm,note:mode==='credit'?detail:x.q+' × '+x.n,...pay}))];
+  const txs=[...lines.map((i,k)=>{const amt=price(i)*cart[i.id]-red[k];return{id:uid(),t:'v',mode:pm,item:i.id,qty:cart[i.id],amt,lp:i.pu,m:i.pa>0?amt-i.pa*cart[i.id]:0,ts,seller,client:nm,note:pm==='credit'?detail:'',...pay}}),
+   ...ex.map(x=>({id:uid(),t:'v',mode:pm,qty:x.q,amt:x.p*x.q,m:0,ts,seller,client:nm,note:pm==='credit'?detail:x.q+' × '+x.n,...pay}))];
   const all=cash?splitCash(txs,cash):txs;
-  up(s=>{let debts=s.debts;if(mode==='credit'){const ex=debts.find(d=>d.k==='c'&&d.name.toLowerCase()===nm.toLowerCase());
-    debts=ex?debts.map(d=>d===ex?{...d,amt:d.amt+due,days:0,detail}:d):[...debts,{id:uid(),k:'c',name:nm,detail,amt:due,days:0,phone:''}]}
+  up(s=>{let debts=s.debts;if(pm==='credit'){const owed=due-cash,ex=debts.find(d=>d.k==='c'&&d.name.toLowerCase()===nm.toLowerCase());
+    debts=ex?debts.map(d=>d===ex?{...d,amt:d.amt+owed,days:0,detail}:d):[...debts,{id:uid(),k:'c',name:nm,detail,amt:owed,days:0,phone:''}]}
    return{tx:[...s.tx,...all],debts,items:s.items.map(i=>cart[i.id]>0?{...i,q:i.q-cart[i.id]}:i)}});
   flash('Vente enregistrée : '+fmt(due));setCart({});setPr({});setEx([]);setTt('');setCp('');setQ('');setMode('cash');setClient('');setPhone('');setRef('')};
  const num=e=>e.target.value.replace(/\D/g,'');
@@ -261,9 +264,9 @@ function Cart({c}){const{S,up,flash}=c;
  ${has&&h`<div class="card"><label>Total convenu (facultatif)</label><input inputMode="numeric" placeholder=${total} value=${tt} onChange=${e=>setTt(num(e))}/><label>Mode de paiement</label><${Chips} o=${MODE_OPTS} v=${mode} f=${m=>{setMode(m);setCp('');setErr('')}}/>
   ${mode!=='credit'&&h`<label>Montant payé en ${MODES[mode]} (vide = tout)</label><input inputMode="numeric" placeholder=${due} value=${cp} onChange=${e=>{setCp(num(e));setErr('')}}/>
   ${part>due&&h`<div class="er">Dépasse le total de ${fmt(due)}</div>`}
-  ${split&&h`<div class="rest">Reste à payer : <b>${fmt(due-part)}</b></div>${mode==='cash'?h`<label>Payer le reste par</label><${Chips} o=${MODE_OPTS.filter(o=>o[0]==='mtn'||o[0]==='om')} v=${mo2} f=${setMo2}/>`:h`<div class="lb">Le reste est payé en espèces.</div>`}`}`}
+  ${split&&h`<div class="rest">Reste à payer : <b>${fmt(due-part)}</b></div>${mode==='cash'?h`<label>Payer le reste par</label><${Chips} o=${MODE_OPTS.filter(o=>o[0]!=='cash')} v=${mo2} f=${setMo2}/>`:h`<div class="lb">Le reste est payé en espèces.</div>`}`}`}
   ${mm&&h`<label>Numéro du client / déposant</label><input inputMode="tel" value=${phone} onChange=${e=>setPhone(e.target.value)}/><label>Référence SMS (facultatif)</label><input value=${ref} onChange=${e=>setRef(e.target.value)}/><label>Compte de réception</label><select value=${acc} onChange=${e=>setAcct(e.target.value)}>${accs.map(a=>h`<option key=${a.id} value=${a.id}>${MODES[a.op]} · ${a.num}</option>`)}</select>`}
-  ${mode==='credit'&&h`<label>Nom du client</label><input value=${client} onChange=${e=>setClient(e.target.value)}/>`}
+  ${pm==='credit'&&h`<label>Nom du client</label><input value=${client} onChange=${e=>setClient(e.target.value)}/>`}
  <label>Vendeur</label><select disabled=${!c.mgr&&S.sellers.includes(c.me&&c.me.name)} value=${seller} onChange=${e=>setSeller(e.target.value)}>${S.sellers.map(x=>h`<option key=${x}>${x}</option>`)}</select></div>`}
  ${err&&h`<div class="er" style="margin-bottom:8px">${err}</div>`}
  <button class="btn" disabled=${!has} onClick=${save} style="position:sticky;bottom:0">Encaisser ${fmt(due)}</button><//>`}
@@ -438,7 +441,7 @@ function Account({c,x}){const{me,syn,logout,api,flash}=c;const[my,setMy]=useStat
  <div class="lb" style="margin:8px 0">${(()=>{if(me.role==='admin')return 'Ce compte a besoin d’Internet.';try{const k=JSON.parse(localStorage.getItem('sb-dgqmucserptxhlspixdd-auth-token')),q=JSON.parse(localStorage.getItem('zendo-cache-'+k.user.id));return q&&q.st&&q.st.shops&&q.st.shops.length?'Mode hors connexion : disponible'+(q.at?' (données du '+new Date(q.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+')':''):'Mode hors connexion : pas encore disponible. Reste connecté un instant avec Internet.'}catch(e){return 'Mode hors connexion : pas encore disponible.'}})()}</div>${me.role==='admin'?h`<div class="card" style="margin:10px 0"><b>Mes informations</b><label>Nom</label><input value=${nm} onChange=${e=>setNm(e.target.value)}/><div style="margin-top:10px"><button class="btn" disabled=${bz} onClick=${saveName}>Enregistrer mon nom</button></div><div class="lb" style="margin-top:8px">Le numéro de téléphone pourra être modifié avec la gestion des identités.</div></div><label>Code actuel</label><input type="password" inputMode="numeric" maxLength="6" value=${o} onChange=${e=>setO(e.target.value.replace(/\D/g,''))}/><label>Nouveau code (6 chiffres)</label><input type="password" inputMode="numeric" maxLength="6" value=${a} onChange=${e=>setA(e.target.value.replace(/\D/g,''))}/><label>Confirmer le code</label><input type="password" inputMode="numeric" maxLength="6" value=${b} onChange=${e=>setB(e.target.value.replace(/\D/g,''))}/>
  <div style="margin-top:10px"><button class="btn" disabled=${bz} onClick=${save}>Modifier mon code</button></div>`:h`<div class="lb" style="margin:10px 0">Pour modifier ton code ou ton numéro, contacte l’assistance ZyQR.</div>`}
  ${me.role!=='seller'&&h`<${Reports} c=${c}/>`}<div class="lb" style="margin-top:12px">Pour l’installer comme une application : sur Android, menu du navigateur puis « Ajouter à l’écran d’accueil » ; sur iPhone, bouton Partager puis « Sur l’écran d’accueil ».</div>
- <div style="margin-top:14px">${ask?h`<div class="er" style="margin-bottom:8px">${syn.n} opération(s) pas encore envoyée(s) seront perdues.</div><button class="btn" style="background:#B91C1C" onClick=${logout}>Déconnecter quand même</button>`:h`<button class="btn gh" onClick=${()=>syn.n>0?setAsk(true):logout()}>Se déconnecter</button>`}</div><//>`}
+ <div style="margin-top:14px"><button class="btn gh" onClick=${logout}>Se déconnecter</button></div><//>`}
 function Admin({c}){const{ST,flash,api,reload}=c;const smp=useMemo(sampleShops,[]);
  const[cf,setCf]=useState(false),[dt,setDt]=useState(NOD),[ph,setPh]=useState(''),[view,setView]=useState('dash'),[sel,setSel]=useState('all'),[pv,setPv]=useState(false),[p1,setP1]=useState(''),[p2,setP2]=useState(''),[zo,setZo]=useState(false),[nn,setNn]=useState(''),[nf0,setNf0]=useState('0'),[ng,setNg]=useState('0'),[dl,setDl]=useState(''),[po,setPo]=useState({name:'',phone:'',code:genCode()}),[cred,setCred]=useState(null),[zs,setZs]=useState(null),[es,setEs]=useState(null),[hs,setHs]=useState(null),[bz,setBz]=useState(false);
  useEffect(()=>{if(view==='dash')return;const fn=()=>setView('dash');NAV.push(fn);return()=>NAV.drop(fn)},[view==='dash']);
@@ -540,6 +543,7 @@ function App(){
  const flush=async()=>{const m=meRef.current;if(!m||m.role==='admin'||busy.current)return;busy.current=true;
   try{const ss=await api.session();if(!ss||ss.expires_at*1000<=Date.now())throw 0;do{while(ob.current.length){const op=ob.current[0];try{await api.apply(op)}catch(e){if(transient(e))throw e;fl.current.push({...op,err:e.message||String(e)})}ob.current.shift();sync()}await refresh()}while(ob.current.length)}catch(e){}
   busy.current=false};
+ useEffect(()=>{const iv=setInterval(()=>{const m=meRef.current;if(m&&m.role!=='admin'&&ob.current.length&&navigator.onLine!==false&&document.visibilityState==='visible')act.current.flush()},20000);return()=>clearInterval(iv)},[]);
  const reload=async()=>{try{const r=await api.adminPull();setSt({admin:true,cur:'',shops:r});setLast(Date.now())}catch(e){flash('Actualisation impossible : '+(e.message||'hors connexion'))}};
  const up=f=>{const st=stRef.current,cur=st.shops.find(x=>x.id===st.cur)||st.shops[0];if(!cur)return;const nd={...cur.d,...f(cur.d)};setSt({...st,shops:st.shops.map(x=>x.id===cur.id?{...x,d:nd}:x)});const ops=diffOps(cur.id,cur.d,nd);if(ops.length){ob.current.push(...ops);sync();flush()}else saveCache()};
  const enter=async uid=>{let m=null;
@@ -558,7 +562,16 @@ function App(){
  const doLogin=async(p,cd)=>{setBz(true);setErr('');try{await api.login(p,cd);localStorage.setItem('zendo-last-phone',p);const s=await api.session();await enter(s.user.id)}catch(e){const t=e.message||'';setErr(/ban/i.test(t)?'Ce compte est désactivé. Contactez l’assistance ZyQR.':/fetch|network/i.test(t)?'Connexion impossible : vérifie ta connexion Internet.':/invalid|credentials/i.test(t)?'Numéro ou code incorrect.':(t||'Connexion impossible.'))}setBz(false)};
  const refreshMe=async()=>{const n=await api.me();if(n&&n.role){setMe(n);try{localStorage.setItem('zendo-me-'+meRef.current.uid,JSON.stringify(n))}catch(e){}meRef.current={...n,uid:meRef.current.uid}}};
  const reach=async()=>{try{const k=new AbortController(),t=setTimeout(()=>k.abort(),3000),q=await fetch(SB_URL+'/auth/v1/health',{headers:{apikey:SB_KEY},cache:'no-store',signal:k.signal});clearTimeout(t);return q.ok}catch(e){return false}};
- const logout=async()=>{if(navigator.onLine===false||!(await reach())){flash('Déconnexion impossible sans Internet : tes données hors connexion seraient perdues.');return}await api.logout().catch(()=>{});Object.keys(localStorage).filter(k=>k.indexOf('zendo-')===0&&k!=='zendo-last-phone').forEach(k=>localStorage.removeItem(k));ob.current=[];fl.current=[];setSt({admin:false,cur:'',shops:[]});setSyn({n:0,f:0});setMe(null);meRef.current=null;setAcc(false);setTab('home');setPhase('out')};
+ const[lo,setLo]=useState('');
+ const wait=ms=>new Promise(r=>setTimeout(r,ms)),pending=()=>ob.current.length+fl.current.length;
+ const finish=async keep=>{if(keep)saveCache();await api.logout().catch(()=>{});localStorage.removeItem('sb-dgqmucserptxhlspixdd-auth-token');
+  if(!keep)Object.keys(localStorage).filter(k=>k.indexOf('zendo-')===0&&k!=='zendo-last-phone').forEach(k=>localStorage.removeItem(k));
+  meRef.current=null;ob.current=[];fl.current=[];setSt({admin:false,cur:'',shops:[]});setSyn({n:0,f:0});setMe(null);setAcc(false);setTab('home');setLo('');setPhase('out')};
+ const logout=async()=>{const up2=navigator.onLine!==false&&await reach();
+  if(pending()){setLo('save');if(up2){const end=Date.now()+12000;while(busy.current&&Date.now()<end)await wait(200);if(ob.current.length)await Promise.race([flush(),wait(12000)])}
+   if(pending()){setLo('fail');return}}
+  if(!up2&&!(await reach())){setLo('');flash('Déconnexion impossible sans Internet : la consultation hors connexion serait perdue.');return}
+  await finish(false)};
  useEffect(()=>{const s=document.getElementById('splash');if(!s)return;if(phase==='boot'||bz){s.hidden=false;return}const t=setTimeout(()=>{s.hidden=true},Math.max(0,1600-performance.now()));return()=>clearTimeout(t)},[phase,bz]);
  useEffect(()=>{act.current={flush,reload,refresh}});
  useEffect(()=>{(async()=>{const k=api.kept&&api.kept();const s=k&&k.user&&localStorage.getItem('zendo-cache-'+k.user.id)?k:await api.session().catch(()=>null);if(s)await enter(s.user.id);else setPhase('out')})()},[]);
@@ -591,7 +604,9 @@ function App(){
  if(phase==='out')return setupMode?h`<${Setup} done=${()=>{location.hash='';setErr('Compte administrateur ZyQR créé. Connecte-toi avec ton numéro et ton code.')}}/>`:h`<${Login} go=${doLogin} bz=${bz} err=${err}/>`;
  if(phase==='blocked')return h`<div class="app lgn"><${Gate} c=${c} t=${me&&!me.profile_active?'Compte désactivé':'Boutique désactivée'} m="L’accès est suspendu. Contactez l’assistance ZyQR pour le réactiver."/></div>`;
  const sTxt=!online?('Hors connexion'+(syn.n?' · '+syn.n+' en attente':'')):syn.f?syn.f+' refusée(s)':syn.n?syn.n+' en attente':'Synchronisé';
- return h`<div class=${'app'+(ST.admin?' wide':'')}>${ST.admin?h`<${Admin} c=${c}/>`:h`<${F}><div class="hd"><img class="cov" src="zyqr-cover.jpg" alt="ZyQR, Command & Control. Manage. Monitor. Grow."/><div><div class="who">${photo?h`<img src=${photo} alt="Photo de profil"/>`:h`<span>${((me&&me.name)||'?').charAt(0).toUpperCase()}</span>`}<div><b class="nm">${S.shop}</b><small>${dateStr} · ${sTxt}</small></div></div></div><div class="row"><button class="bell" onClick=${openN} aria-label="Notifications"><${Ic} n="bell"/>${nb>0&&h`<span class="dot">${nb}</span>`}</button><button class="bell" onClick=${()=>setAcc(true)} aria-label="Mon compte"><b>${((me&&me.name)||'?').charAt(0).toUpperCase()}</b></button></div></div>
+ const LO=lo&&h`<div key="lo" class="lo"><div>${lo==='save'?h`<b>Sauvegarde en cours…</b>`:h`<b>${pending()} opération(s) non envoyée(s)</b>
+ ${lo==='fail'?h`<p>Elles restent sur ce téléphone.</p><button class="btn" onClick=${logout}>Réessayer</button><button class="btn gh" onClick=${()=>setLo('sure')}>Se déconnecter en gardant la file</button>`:h`<p>Elles partiront seulement quand ce même compte se reconnectera ici, avec Internet. Ne vide pas les données du navigateur.</p><button class="btn" onClick=${()=>finish(true)}>Confirmer la déconnexion</button>`}<button class="btn gh" onClick=${()=>setLo('')}>Annuler</button>`}</div></div>`;
+ return h`${LO}<div class=${'app'+(ST.admin?' wide':'')}>${ST.admin?h`<${Admin} c=${c}/>`:h`<${F}><div class="hd"><img class="cov" src="zyqr-cover.jpg" alt="ZyQR, Command & Control. Manage. Monitor. Grow."/><div><div class="who">${photo?h`<img src=${photo} alt="Photo de profil"/>`:h`<span>${((me&&me.name)||'?').charAt(0).toUpperCase()}</span>`}<div><b class="nm">${S.shop}</b><small>${dateStr} <span class=${'st '+(!online?'off':syn.f?'bad':syn.n?'wait':'ok')}>${sTxt}</span></small></div></div></div><div class="row"><button class="bell" onClick=${openN} aria-label="Notifications"><${Ic} n="bell"/>${nb>0&&h`<span class="dot">${nb}</span>`}</button><button class="bell" onClick=${()=>setAcc(true)} aria-label="Mon compte"><b>${((me&&me.name)||'?').charAt(0).toUpperCase()}</b></button></div></div>
  <main key=${tab}><${Scr} c=${c}/></main>
  <nav>${tabs.map(([k,l,i])=>h`<button key=${k} class=${tab===k?'on':''} onClick=${()=>setTab(k)}><${Ic} n=${i}/>${l}</button>`)}</nav><//>`}
  ${nt&&h`<${Modal} t="Notifications" x=${()=>setNt(false)}>${nf.map(n=>h`<div class="it" key=${n.id}><div><div style="font-weight:600">${n.t}</div>${nu.includes(n.id)&&h`<span class="bdg ok">Nouveau</span>`}</div><span class=${'bdg '+n.c}>${n.b}</span></div>`)}${!nf.length&&h`<div class="lb">Rien à signaler.</div>`}<div class="lb" style="margin:10px 0">Notifications marquées comme lues.</div><button class="btn" onClick=${()=>setNt(false)}>Fermer</button><//>`}
