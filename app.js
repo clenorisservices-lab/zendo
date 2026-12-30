@@ -31,7 +31,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='2.11.6';const SUPPORT='';
+const VER='2.11.7';const SUPPORT='';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -45,11 +45,14 @@ function mapShop(shop,items,accts,sellers,debts,tx,clo){
   accts:accts.map(a=>({id:a.id,op:a.operator,num:a.number,on:a.active})),
   debts:debts.map(q=>({id:q.id,k:q.kind==='customer'?'c':'f',name:q.name,detail:q.detail||'',amt:+q.amount,days:Math.max(0,Math.floor((Date.now()-Date.parse(q.last_credit_at))/864e5)),phone:q.phone||''})),
   tx:tx.map(x=>({id:x.id,t:KT[x.kind],mode:x.mode,amt:+x.amount,m:+x.margin,item:x.item_id||undefined,qty:x.qty||undefined,seller:x.seller,client:x.party,note:x.note,phone:x.payer_phone,ref:x.reference,acct:x.account_id||'',verified:x.verified,ts:Date.parse(x.occurred_at),debt:x.debt_id||undefined,lp:x.list_price||undefined,flag:x.flag||undefined,own:x.kind==='owner_draw'||undefined}))}}}
+// Repartit une vente : d'abord les especes, le reste en Mobile Money. Une seule ligne est coupee.
+function splitCash(txs,cash){let left=cash;return txs.flatMap(x=>{const c=Math.min(x.amt,left);left-=c;const asCash={...x,mode:'cash',phone:'',ref:'',acct:null,verified:false};
+ if(c===x.amt)return[asCash];if(c===0)return[x];return[{...asCash,amt:c,so:x.amt-c},{...x,id:uid(),amt:x.amt-c,qty:null,m:0}]})}
 function txRow(sid,x,d){const kind=x.debt?(x.t==='e'?'debt_in':'debt_out'):x.own?'owner_draw':({v:'sale',d:'expense',e:'cash_in',s:'cash_out'})[x.t];
  let debt_id=x.debt||null;
  if(x.mode==='credit'){const dk=x.t==='v'?'c':'f',nm=String(x.client||'').trim().toLowerCase(),q=d.debts.find(z=>z.k===dk&&z.name.toLowerCase()===nm);if(q)debt_id=q.id}
  const sale=x.t==='v'&&x.item;
- return{id:x.id,shop_id:sid,kind,mode:x.mode,amount:x.amt,margin:x.m||0,item_id:sale?x.item:null,qty:sale?(x.qty||null):null,party:String(x.client||'').trim(),note:x.note||'',seller:x.seller||'',payer_phone:x.phone||'',reference:x.ref||'',account_id:x.acct||null,verified:!!x.verified,debt_id,occurred_at:new Date(x.ts).toISOString()}}
+ return{...(x.so?{split_other:x.so}:{}),id:x.id,shop_id:sid,kind,mode:x.mode,amount:x.amt,margin:x.m||0,item_id:sale?x.item:null,qty:sale?(x.qty||null):null,party:String(x.client||'').trim(),note:x.note||'',seller:x.seller||'',payer_phone:x.phone||'',reference:x.ref||'',account_id:x.acct||null,verified:!!x.verified,debt_id,occurred_at:new Date(x.ts).toISOString()}}
 function diffOps(sid,a,b){const ops=[],aT=new Set(a.tx.map(x=>x.id)),nt=b.tx.filter(x=>!aT.has(x.id)),sold={};
  nt.filter(x=>x.t==='v'&&x.item).forEach(x=>{sold[x.item]=(sold[x.item]||0)+(x.qty||0)});
  b.items.forEach(i=>{const o=a.items.find(y=>y.id===i.id);
@@ -69,6 +72,27 @@ function buildCsv({tx,items,shops}){const IM=Object.fromEntries(items.map(i=>[i.
  const L=tx.map(x=>{const d=new Date(x.occurred_at);return[d.toLocaleDateString('fr-FR'),d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),SM[x.shop_id]||'',KL[x.kind]||x.kind,MODES[x.mode]||x.mode,x.amount,x.margin,IM[x.item_id]||'',x.qty||'',x.seller,x.party,x.note,x.payer_phone,x.reference,x.verified?'Oui':'Non']});
  return '\ufeff'+[head,...L].map(r=>r.map(csvCell).join(';')).join('\r\n')}
 function saveCsv(txt,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function csvRows(t){const R=[[]];let c='',q=false;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===';'){R[R.length-1].push(c);c=''}else if(ch==='\n'){R[R.length-1].push(c);c='';R.push([])}else if(ch!=='\r')c+=ch}R[R.length-1].push(c);return R}
+function summary(rows){const T={};rows.slice(1).forEach(r=>{const k=r[3]+' · '+r[4];T[k]=(T[k]||0)+(+r[5]||0)});return Object.entries(T).map(([k,v])=>k+' : '+fmt(v))}
+function makePdf(title,lines){const cl=s=>String(s).replace(/[\u2019\u2018]/g,"'").replace(/[\u202f\u00a0]/g,' ').replace(/[^\x20-\xff]/g,'?').replace(/[\\()]/g,'\\$&');const pages=[];for(let i=0;i<lines.length;i+=60)pages.push(lines.slice(i,i+60));if(!pages.length)pages.push([]);
+ const o=['<</Type/Catalog/Pages 2 0 R>>','','<</Type/Font/Subtype/Type1/BaseFont/Courier/Encoding/WinAnsiEncoding>>'],kids=[];
+ pages.forEach((p,n)=>{const txt='BT /F1 13 Tf 36 806 Td ('+cl(title+' - page '+(n+1)+'/'+pages.length)+') Tj /F1 8 Tf 0 -22 Td 12 TL '+p.map(l=>'('+cl(l.slice(0,108))+') Tj T*').join(' ')+' ET';o.push('<</Length '+txt.length+'>>stream\n'+txt+'\nendstream');o.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents '+o.length+' 0 R>>');kids.push(o.length+' 0 R')});
+ o[1]='<</Type/Pages/Kids['+kids.join(' ')+']/Count '+kids.length+'>>';let d='%PDF-1.4\n';const off=o.map((b,i)=>{const at=d.length;d+=(i+1)+' 0 obj\n'+b+'\nendobj\n';return at});const x=d.length;
+ d+='xref\n0 '+(o.length+1)+'\n0000000000 65535 f \n'+off.map(a=>String(a).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+(o.length+1)+'/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF';
+ return new Blob([Uint8Array.from(d,c=>c.charCodeAt(0))],{type:'application/pdf'})}
+function makeReport(kind,csv,days){const R=csvRows(csv),title='Rapport ZyQR - '+(days===1?"aujourd'hui":days+' jours'),base='zyqr-rapport-'+new Date().toLocaleDateString('en-CA');
+ if(kind==='xls')return new File([csv],base+'.csv',{type:'text/csv'});
+ const cols=[0,1,3,4,5,7,9,11],w=[10,5,16,12,9,20,9,20],S=summary(R);
+ if(kind==='pdf'){const line=r=>cols.map((c,i)=>String(r[c]||'').slice(0,w[i]).padEnd(w[i])).join(' ');return new File([makePdf(title,[...S,'',line(R[0].map(h=>h.replace(' (F CFA)',''))),...R.slice(1).map(line)])],base+'.pdf',{type:'application/pdf'})}
+ const e=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ return new File(['\ufeff<html><head><meta charset="utf-8"></head><body style="font-family:Arial"><h2>'+e(title)+'</h2><p>'+S.map(e).join('<br>')+'</p><table border="1" cellspacing="0" cellpadding="3" style="font-size:9pt;border-collapse:collapse">'+R.map(r=>'<tr>'+cols.map(c=>'<td>'+e(r[c]||'')+'</td>').join('')+'</tr>').join('')+'</table></body></html>'],base+'.doc',{type:'application/msword'})}
+function Reports({c}){const{me,api,flash}=c;const[days,setDays]=useState(1),[file,setFile]=useState(null),[bz,setBz]=useState(false);
+ const prep=async k=>{setBz(true);setFile(null);try{const r=await api.exportRows(me.role==='admin'?null:me.shop_id,days);if(!r.tx.length)flash('Aucune opération sur cette période');else setFile(makeReport(k,buildCsv(r),days))}catch(e){flash('Rapport impossible : vérifie ta connexion')}setBz(false)};
+ const down=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+ const can=file&&navigator.canShare&&navigator.canShare({files:[file]});
+ return h`<div style="margin-top:14px"><b>Rapports</b><${Chips} o=${[[1,'Aujourd’hui'],[7,'7 jours'],[30,'30 jours']]} v=${days} f=${d=>{setDays(d);setFile(null)}}/>
+ <div class="row" style="margin-top:8px">${[['pdf','PDF'],['doc','Word'],['xls','Excel']].map(([k,l])=>h`<button key=${k} class="btn gh" disabled=${bz} onClick=${()=>prep(k)}>${l}</button>`)}</div>
+ ${file&&h`<div class="lb" style="margin-top:8px">${file.name} est prêt.</div><div class="row">${can&&h`<button class="btn" onClick=${()=>navigator.share({files:[file]}).catch(()=>{})}>Envoyer</button>`}<button class="btn gh" onClick=${down}>Télécharger</button></div>`}</div>`}
 const transient=e=>!e||!e.code||/^PGRST30/.test(e.code)||/JWT|network|fetch|Failed|timeout/i.test(e.message||'');
 function makeApi(){
  const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
@@ -186,7 +210,7 @@ function Ops({c}){const{S,up,flash}=c;
 function Cart({c}){const{S,up,flash}=c;
  const[q,setQ]=useState(''),[cart,setCart]=useState({}),[pr,setPr]=useState({}),[mode,setMode]=useState('cash'),[client,setClient]=useState(''),[phone,setPhone]=useState(''),[ref,setRef]=useState(''),[acct,setAcct]=useState(''),[seller,setSeller]=useState(S.sellers.includes(c.me&&c.me.name)?c.me.name:(S.sellers[0]||'')),[err,setErr]=useState('');
  const sold={};S.tx.forEach(x=>{if(x.t==='v'&&x.item)sold[x.item]=(sold[x.item]||0)+(x.qty||0)});
- const[ex,setEx]=useState([]),[hn,setHn]=useState(''),[hp,setHp]=useState(''),[hq,setHq]=useState('1'),[tt,setTt]=useState('');
+ const[ex,setEx]=useState([]),[hn,setHn]=useState(''),[hp,setHp]=useState(''),[hq,setHq]=useState('1'),[tt,setTt]=useState(''),[cp,setCp]=useState('');
  const price=i=>(c.mgr||i.pmin>0)&&pr[i.id]!==undefined?+pr[i.id]:i.pu,lo=i=>c.mgr?0:(i.pmin>0?i.pmin:i.pu),lines=S.items.filter(i=>cart[i.id]>0),base=sum(lines,i=>price(i)*cart[i.id]),exTot=sum(ex,x=>x.p*x.q),total=base+exTot,due=tt?+tt:total,has=lines.length+ex.length>0;
  const addEx=()=>{if(!hn.trim()||!(+hp>0)||!(+hq>0))return setErr('Article hors liste : nom, prix et quantité requis.');setEx([...ex,{id:uid(),n:hn.trim(),p:+hp,q:+hq}]);setHn('');setHp('');setHq('1');setErr('')};
  const found=S.items.filter(i=>i.n.toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>(sold[b.id]||0)-(sold[a.id]||0)).slice(0,20);
@@ -198,19 +222,21 @@ function Cart({c}){const{S,up,flash}=c;
   if(lines.some(i=>!(price(i)>0)))return setErr('Chaque article du panier doit avoir un prix.');
   if(lines.some(i=>cart[i.id]>i.q))return setErr('Stock insuffisant : corrige les quantités.');
   const bad=!c.mgr&&lines.find(i=>price(i)<lo(i)||price(i)>i.pu);if(bad)return setErr(bad.n+' : prix autorisé entre '+fmt(lo(bad))+' et '+fmt(bad.pu)+'.');
-  const floor=sum(lines,i=>lo(i)*cart[i.id])+exTot;if(tt&&(due>total||due<floor||!(due>0)))return setErr('Total convenu autorisé : de '+fmt(floor)+' à '+fmt(total)+'.');
+  const floor=sum(lines,i=>lo(i)*cart[i.id])+exTot;if(tt&&(due>total||due<floor||!(due>0)))return setErr(floor===total?'Aucune remise autorisée : laisse « Total convenu » vide.':'Total convenu autorisé : de '+fmt(floor)+' à '+fmt(total)+'.');
   const cut=total-due,head=i=>(price(i)-lo(i))*cart[i.id],H=sum(lines,head),red=lines.map(i=>H>0?Math.floor(cut*head(i)/H):0);let left=cut-sum(red,x=>x);lines.forEach((i,k)=>{const a=Math.min(left,head(i)-red[k]);red[k]+=a;left-=a});
   if(mm&&!acc)return setErr('Aucun numéro de réception actif : ajoute-le dans Caisse > Paramètres.');
   if(mm&&S.set.reqPhone&&!phone.trim())return setErr('Le numéro du client déposant est obligatoire.');
   if(mm&&S.set.reqRef&&!ref.trim())return setErr('La référence de transaction est obligatoire.');
   if(mode==='credit'&&!nm)return setErr('Indique le nom du client pour une vente à crédit.');
+  const cash=mm?+cp||0:0;if(cash>=due&&cash>0)return setErr('La part en espèces doit être inférieure à '+fmt(due)+'.');
   const detail=[...lines.map(i=>cart[i.id]+' × '+i.n),...ex.map(x=>x.q+' × '+x.n)].join(', '),ts=Date.now(),pay=mm?{phone,ref,acct:acc,verified:!!ref.trim()}:{};
   const txs=[...lines.map((i,k)=>{const amt=price(i)*cart[i.id]-red[k];return{id:uid(),t:'v',mode,item:i.id,qty:cart[i.id],amt,lp:i.pu,m:i.pa>0?amt-i.pa*cart[i.id]:0,ts,seller,client:nm,note:mode==='credit'?detail:'',...pay}}),
    ...ex.map(x=>({id:uid(),t:'v',mode,qty:x.q,amt:x.p*x.q,m:0,ts,seller,client:nm,note:mode==='credit'?detail:x.q+' × '+x.n,...pay}))];
+  const all=cash?splitCash(txs,cash):txs;
   up(s=>{let debts=s.debts;if(mode==='credit'){const ex=debts.find(d=>d.k==='c'&&d.name.toLowerCase()===nm.toLowerCase());
     debts=ex?debts.map(d=>d===ex?{...d,amt:d.amt+due,days:0,detail}:d):[...debts,{id:uid(),k:'c',name:nm,detail,amt:due,days:0,phone:''}]}
-   return{tx:[...s.tx,...txs],debts,items:s.items.map(i=>cart[i.id]>0?{...i,q:i.q-cart[i.id]}:i)}});
-  flash('Vente enregistrée : '+fmt(due));setCart({});setPr({});setEx([]);setTt('');setQ('');setMode('cash');setClient('');setPhone('');setRef('')};
+   return{tx:[...s.tx,...all],debts,items:s.items.map(i=>cart[i.id]>0?{...i,q:i.q-cart[i.id]}:i)}});
+  flash('Vente enregistrée : '+fmt(due));setCart({});setPr({});setEx([]);setTt('');setCp('');setQ('');setMode('cash');setClient('');setPhone('');setRef('')};
  const num=e=>e.target.value.replace(/\D/g,'');
  return h`<${F}>
  <input placeholder="Rechercher un article" value=${q} onChange=${e=>setQ(e.target.value)} style="margin-bottom:10px"/>
@@ -222,7 +248,8 @@ function Cart({c}){const{S,up,flash}=c;
  ${has&&h`<div class="card"><label>Total convenu (facultatif)</label><input inputMode="numeric" placeholder=${total} value=${tt} onChange=${e=>setTt(num(e))}/><label>Mode de paiement</label><${Chips} o=${MODE_OPTS} v=${mode} f=${setMode}/>
   ${mm&&h`<label>Numéro du client / déposant</label><input inputMode="tel" value=${phone} onChange=${e=>setPhone(e.target.value)}/><label>Référence SMS (facultatif)</label><input value=${ref} onChange=${e=>setRef(e.target.value)}/><label>Compte de réception</label><select value=${acc} onChange=${e=>setAcct(e.target.value)}>${accs.map(a=>h`<option key=${a.id} value=${a.id}>${MODES[a.op]} · ${a.num}</option>`)}</select>`}
   ${mode==='credit'&&h`<label>Nom du client</label><input value=${client} onChange=${e=>setClient(e.target.value)}/>`}
-  <label>Vendeur</label><select disabled=${!c.mgr&&S.sellers.includes(c.me&&c.me.name)} value=${seller} onChange=${e=>setSeller(e.target.value)}>${S.sellers.map(x=>h`<option key=${x}>${x}</option>`)}</select></div>`}
+  ${mm&&h`<label>Dont payé en espèces (facultatif)</label><input inputMode="numeric" value=${cp} onChange=${e=>{setCp(num(e));setErr('')}}/>${+cp>0&&+cp<due&&h`<div class="lb">Espèces ${fmt(+cp)} + ${MODES[mode]} ${fmt(due-cp)}</div>`}`}
+ <label>Vendeur</label><select disabled=${!c.mgr&&S.sellers.includes(c.me&&c.me.name)} value=${seller} onChange=${e=>setSeller(e.target.value)}>${S.sellers.map(x=>h`<option key=${x}>${x}</option>`)}</select></div>`}
  ${err&&h`<div class="er" style="margin-bottom:8px">${err}</div>`}
  <button class="btn" disabled=${!has} onClick=${save} style="position:sticky;bottom:0">Encaisser ${fmt(due)}</button><//>`}
 let OPSTAB='p';
@@ -392,7 +419,7 @@ function Account({c,x}){const{me,syn,logout,api,flash}=c;const[my,setMy]=useStat
  ${me.role!=='admin'&&h`<div class="lb" style="margin:8px 0">${syn.n?syn.n+' opération(s) en attente d’envoi. ':'Tout est envoyé. '}${syn.f?syn.f+' opération(s) refusée(s) par le serveur.':''}</div>${syn.f>0&&h`<div class="row" style="margin-bottom:8px"><button class="chip" onClick=${c.retryFailed}>Réessayer</button><button class="chip" onClick=${c.dropFailed}>Ignorer</button></div>`}`}
  <div class="lb" style="margin:8px 0">${(()=>{if(me.role==='admin')return 'Ce compte a besoin d’Internet.';try{const k=JSON.parse(localStorage.getItem('sb-dgqmucserptxhlspixdd-auth-token')),q=JSON.parse(localStorage.getItem('zendo-cache-'+k.user.id));return q&&q.st&&q.st.shops&&q.st.shops.length?'Mode hors connexion : disponible'+(q.at?' (données du '+new Date(q.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+')':''):'Mode hors connexion : pas encore disponible. Reste connecté un instant avec Internet.'}catch(e){return 'Mode hors connexion : pas encore disponible.'}})()}</div>${me.role==='admin'?h`<div class="card" style="margin:10px 0"><b>Mes informations</b><label>Nom</label><input value=${nm} onChange=${e=>setNm(e.target.value)}/><div style="margin-top:10px"><button class="btn" disabled=${bz} onClick=${saveName}>Enregistrer mon nom</button></div><div class="lb" style="margin-top:8px">Le numéro de téléphone pourra être modifié avec la gestion des identités.</div></div><label>Code actuel</label><input type="password" inputMode="numeric" maxLength="6" value=${o} onChange=${e=>setO(e.target.value.replace(/\D/g,''))}/><label>Nouveau code (6 chiffres)</label><input type="password" inputMode="numeric" maxLength="6" value=${a} onChange=${e=>setA(e.target.value.replace(/\D/g,''))}/><label>Confirmer le code</label><input type="password" inputMode="numeric" maxLength="6" value=${b} onChange=${e=>setB(e.target.value.replace(/\D/g,''))}/>
  <div style="margin-top:10px"><button class="btn" disabled=${bz} onClick=${save}>Modifier mon code</button></div>`:h`<div class="lb" style="margin:10px 0">Pour modifier ton code ou ton numéro, contacte l’assistance ZyQR.</div>`}
- ${me.role!=='seller'&&h`<div style="margin-top:14px"><button class="btn gh" disabled=${bz} onClick=${exp}>Exporter les opérations (30 jours, Excel)</button></div>`}<div class="lb" style="margin-top:12px">Pour l’installer comme une application : sur Android, menu du navigateur puis « Ajouter à l’écran d’accueil » ; sur iPhone, bouton Partager puis « Sur l’écran d’accueil ».</div>
+ ${me.role!=='seller'&&h`<${Reports} c=${c}/>`}<div class="lb" style="margin-top:12px">Pour l’installer comme une application : sur Android, menu du navigateur puis « Ajouter à l’écran d’accueil » ; sur iPhone, bouton Partager puis « Sur l’écran d’accueil ».</div>
  <div style="margin-top:14px">${ask?h`<div class="er" style="margin-bottom:8px">${syn.n} opération(s) pas encore envoyée(s) seront perdues.</div><button class="btn" style="background:#B91C1C" onClick=${logout}>Déconnecter quand même</button>`:h`<button class="btn gh" onClick=${()=>syn.n>0?setAsk(true):logout()}>Se déconnecter</button>`}</div><//>`}
 function Admin({c}){const{ST,flash,api,reload}=c;const smp=useMemo(sampleShops,[]);
  const[cf,setCf]=useState(false),[dt,setDt]=useState(NOD),[ph,setPh]=useState(''),[view,setView]=useState('dash'),[sel,setSel]=useState('all'),[pv,setPv]=useState(false),[p1,setP1]=useState(''),[p2,setP2]=useState(''),[zo,setZo]=useState(false),[nn,setNn]=useState(''),[nf0,setNf0]=useState('0'),[ng,setNg]=useState('0'),[dl,setDl]=useState(''),[po,setPo]=useState({name:'',phone:'',code:genCode()}),[cred,setCred]=useState(null),[zs,setZs]=useState(null),[es,setEs]=useState(null),[hs,setHs]=useState(null),[bz,setBz]=useState(false);
