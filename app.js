@@ -33,7 +33,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='2.12';const SUPPORT='';
+const VER='2.13';const SUPPORT='';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -41,7 +41,7 @@ const cashBal=d=>{const T=d.tx.filter(x=>isToday(x.ts)&&x.mode==='cash');return 
 const KT={sale:'v',expense:'d',cash_in:'e',cash_out:'s',owner_draw:'s',debt_in:'e',debt_out:'s'};
 function mapShop(shop,items,accts,sellers,debts,tx,clo){
  return{id:shop.id,name:shop.name,active:shop.active,d:{read:[],
-  items:items.map(i=>({id:i.id,n:i.name,q:i.qty,min:i.min_qty,pu:+i.price,pa:+i.cost,pmin:+i.min_price||0})),
+  items:items.map(i=>({id:i.id,code:i.product_code,on:i.is_active!==false,n:i.name,q:i.qty,min:i.min_qty,pu:+i.price,pa:+i.cost,pmin:+i.min_price||0})),
   fond:+shop.opening_cash,goal:+shop.daily_goal,counted:clo?+clo.counted_cash:null,
   sellers:sellers.map(x=>x.name),set:{reqPhone:shop.require_phone,reqRef:shop.require_ref},
   accts:accts.map(a=>({id:a.id,op:a.operator,num:a.number,on:a.active})),
@@ -76,12 +76,39 @@ function buildCsv({tx,items,shops}){const IM=Object.fromEntries(items.map(i=>[i.
 function saveCsv(txt,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 function csvRows(t){const R=[[]];let c='',q=false;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===';'){R[R.length-1].push(c);c=''}else if(ch==='\n'){R[R.length-1].push(c);c='';R.push([])}else if(ch!=='\r')c+=ch}R[R.length-1].push(c);return R}
 function summary(rows){const T={};rows.slice(1).forEach(r=>{const k=r[3]+' · '+r[4];T[k]=(T[k]||0)+(+r[5]||0)});return Object.entries(T).map(([k,v])=>k+' : '+fmt(v))}
-function makePdf(title,lines){const cl=s=>String(s).replace(/[\u2019\u2018]/g,"'").replace(/[\u202f\u00a0]/g,' ').replace(/[^\x20-\xff]/g,'?').replace(/[\\()]/g,'\\$&');const pages=[];for(let i=0;i<lines.length;i+=60)pages.push(lines.slice(i,i+60));if(!pages.length)pages.push([]);
- const o=['<</Type/Catalog/Pages 2 0 R>>','','<</Type/Font/Subtype/Type1/BaseFont/Courier/Encoding/WinAnsiEncoding>>'],kids=[];
- pages.forEach((p,n)=>{const txt='BT /F1 13 Tf 36 806 Td ('+cl(title+' - page '+(n+1)+'/'+pages.length)+') Tj /F1 8 Tf 0 -22 Td 12 TL '+p.map(l=>'('+cl(l.slice(0,108))+') Tj T*').join(' ')+' ET';o.push('<</Length '+txt.length+'>>stream\n'+txt+'\nendstream');o.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents '+o.length+' 0 R>>');kids.push(o.length+' 0 R')});
+const pdfText=s=>String(s).replace(/[\u2019\u2018]/g,"'").replace(/[\u202f\u00a0]/g,' ').replace(/[^\x20-\xff]/g,'?').replace(/[\\()]/g,'\\$&');
+function pdfDoc(streams){const o=['<</Type/Catalog/Pages 2 0 R>>','','<</Type/Font/Subtype/Type1/BaseFont/Courier/Encoding/WinAnsiEncoding>>'],kids=[];
+ streams.forEach(txt=>{o.push('<</Length '+txt.length+'>>stream\n'+txt+'\nendstream');o.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents '+o.length+' 0 R>>');kids.push(o.length+' 0 R')});
  o[1]='<</Type/Pages/Kids['+kids.join(' ')+']/Count '+kids.length+'>>';let d='%PDF-1.4\n';const off=o.map((b,i)=>{const at=d.length;d+=(i+1)+' 0 obj\n'+b+'\nendobj\n';return at});const x=d.length;
- d+='xref\n0 '+(o.length+1)+'\n0000000000 65535 f \n'+off.map(a=>String(a).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+(o.length+1)+'/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF';
- return new Blob([Uint8Array.from(d,c=>c.charCodeAt(0))],{type:'application/pdf'})}
+ d+='xref\n0 '+(o.length+1)+'\n0000000000 65535 f \n'+off.map(a=>String(a).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+(o.length+1)+'/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF';return Uint8Array.from(d,c=>c.charCodeAt(0))}
+function makePdf(title,lines){const pages=[];for(let i=0;i<lines.length;i+=60)pages.push(lines.slice(i,i+60));if(!pages.length)pages.push([]);
+ return new Blob([pdfDoc(pages.map((p,n)=>'BT /F1 13 Tf 36 806 Td ('+pdfText(title+' - page '+(n+1)+'/'+pages.length)+') Tj /F1 8 Tf 0 -22 Td 12 TL '+p.map(l=>'('+pdfText(l.slice(0,108))+') Tj T*').join(' ')+' ET'))],{type:'application/pdf'})}
+// Identifiants produit, scan et etiquettes QR
+function ScanBox({c,add}){const{S,flash}=c;const[v,setV]=useState(''),[msg,setMsg]=useState(''),[last,setLast]=useState(null),[cam,setCam]=useState(false);const vid=useRef(null),seen=useRef({}),fnd=useRef(null);
+ fnd.current=raw=>{const code=String(raw).trim().toUpperCase().replace(/^ZYQR:/,'');if(!code)return;const t=Date.now();if(seen.current[code]&&t-seen.current[code]<1800){seen.current[code]=t;return}seen.current[code]=t;
+  const i=S.items.find(x=>x.code===code);if(!i){setLast(null);setMsg('Code inconnu : '+code+'. Vérifie l’étiquette, ou vends en « hors liste » avec un motif.');return}
+  if(i.on===false){setLast(null);setMsg('Article inactif : '+i.n);return}
+  if(!(i.q>0)){setLast(null);setMsg('Rupture de stock : '+i.n);return}
+  setMsg('');setLast(i.id);setV('');add(i);if(navigator.vibrate)navigator.vibrate(60)};
+ useEffect(()=>{if(!cam)return;let on=true,stream,tm;(async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});if(!on)return stream.getTracks().forEach(x=>x.stop());vid.current.srcObject=stream;await vid.current.play();const d=new window.BarcodeDetector({formats:['qr_code']});
+   const loop=async()=>{if(!on)return;try{const r=await d.detect(vid.current);if(r[0])fnd.current(r[0].rawValue)}catch(e){}tm=setTimeout(loop,300)};loop()}catch(e){flash('Caméra indisponible : saisis le code');setCam(false)}})();
+  return()=>{on=false;clearTimeout(tm);if(stream)stream.getTracks().forEach(x=>x.stop())}},[cam]);
+ const i=S.items.find(x=>x.id===last);
+ return h`<div class="card scan"><label>Identifiant / Scan QR</label><div class="row"><input autocapitalize="characters" placeholder="Ex. KND-HUL4K-7" value=${v} onChange=${e=>setV(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'){seen.current={};fnd.current(v)}}}/><button class="btn sm" onClick=${()=>{seen.current={};fnd.current(v)}}>Ajouter</button></div>
+ ${'BarcodeDetector'in window&&h`<button class="chip" onClick=${()=>setCam(!cam)}>${cam?'Fermer la caméra':'Scanner avec la caméra'}</button>`}${cam&&h`<video ref=${vid} muted playsInline></video>`}
+ ${msg&&h`<div class="er" role="alert">${msg}</div>`}${i&&h`<div class="lb">Ajouté : <b>${i.n}</b> · ${fmt(i.pu)} · stock ${i.q}${i.q<=i.min?' · stock faible':''}</div>`}</div>`}
+function labelsPdf(list,shop){const pages=[];for(let p=0;p<list.length;p+=21){let s='';list.slice(p,p+21).forEach((it,k)=>{const x=28+(k%3)*180,y=842-28-Math.floor(k/3)*112;const q=qrcode(0,'M');q.addData('ZYQR:'+it.product_code);q.make();const n=q.getModuleCount(),u=66/n;
+   s+=x+' '+(y-111)+' 174 111 re S ';for(let r=0;r<n;r++)for(let col=0;col<n;col++)if(q.isDark(r,col))s+=(x+54+col*u).toFixed(2)+' '+(y-20-(r+1)*u).toFixed(2)+' '+u.toFixed(2)+' '+u.toFixed(2)+' re f ';
+   const t=(txt,dy,sz)=>{s+='BT /F1 '+sz+' Tf '+(x+87-txt.length*sz*0.3).toFixed(1)+' '+(y-dy)+' Td ('+pdfText(txt)+') Tj ET '};t(shop.slice(0,28),13,8);t(it.product_code,97,10);t(it.name.slice(0,30),106,8)});pages.push(s)}
+ return new Blob([pdfDoc(pages)],{type:'application/pdf'})}
+function Codes({c,sid,shop}){const{api,flash}=c;const[L,setL]=useState(null),[open,setOpen]=useState(false),[many,setMany]=useState(false);
+ const load=async()=>{try{setL(await api.codes(sid))}catch(e){flash('Codes indisponibles : vérifie ta connexion')}};useEffect(()=>{setL(null);if(open)load()},[open,sid]);
+ const save=async(i,patch)=>{try{await api.setItem(i.id,patch);flash('Enregistré');window.dispatchEvent(new Event('online'))}catch(e){flash(e.code==='23505'?'Ce code existe déjà dans la boutique':e.code==='23514'?'Code invalide : 4 à 24 lettres, chiffres ou tirets':'Non enregistré')}load()};
+ const exp=()=>{const list=(L||[]).filter(i=>i.is_active).flatMap(i=>Array(many?Math.max(1,i.qty):1).fill(i)).slice(0,210);if(!list.length)return flash('Aucun article actif');
+  const f=new File([labelsPdf(list,shop)],'zyqr-etiquettes.pdf',{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()}};
+ return h`<div class="card"><h3>Codes et étiquettes QR</h3><button class="chip" onClick=${()=>setOpen(!open)}>${open?'Fermer':'Gérer les codes'}</button>
+ ${open&&h`<div>${L&&!L.length&&h`<div class="lb">Aucun article.</div>`}${(L||[]).map(i=>h`<div class="it" key=${i.id}><div class="f1"><b>${i.name}</b><input aria-label="Code produit" key=${i.product_code} defaultValue=${i.product_code} onBlur=${e=>{const x=e.target.value.trim().toUpperCase();if(x&&x!==i.product_code)save(i,{product_code:x})}}/></div><button class="chip" onClick=${()=>save(i,{is_active:!i.is_active})}>${i.is_active?'Actif':'Inactif'}</button></div>`)}
+  <label class="cert"><input type="checkbox" checked=${many} onChange=${e=>setMany(e.target.checked)}/> Une étiquette par unité en stock (210 au plus)</label><button class="btn" onClick=${exp}>Exporter les étiquettes (PDF)</button></div>`}</div>`}
 function makeReport(kind,csv,days){const R=csvRows(csv),title='Rapport ZyQR - '+(days===1?"aujourd'hui":days+' jours'),base='zyqr-rapport-'+new Date().toLocaleDateString('en-CA');
  if(kind==='xls')return new File([csv],base+'.csv',{type:'text/csv'});
  const cols=[0,1,3,4,5,7,9,11],w=[10,5,16,12,9,20,9,20],S=summary(R);
@@ -130,7 +157,7 @@ function Dash({c,fixed}){const{api,flash,me}=c,adm=me.role==='admin';
  <div class="card"><h3>Ventes par catégorie</h3><${HBars} rows=${D.cats.map(x=>[x.n,+x.v])} color="#0E9F6E"/></div>
  <div class="card"><h3>10 articles les plus vendus</h3><${HBars} rows=${D.top.map(x=>[x.n,+x.v])}/></div>
  <div class="card"><h3>Comparatif des boutiques</h3><div style="overflow-x:auto"><table class="tb2"><tr>${[['name','Boutique'],['ca','Ventes'],['net','Net'],['pertes','Pertes']].map(([k,l])=>h`<th key=${k} onClick=${()=>setSort(k)}>${l}${sort===k?' ▾':''}</th>`)}<th>Dernière synchro</th></tr>${S.map(s=>h`<tr key=${s.id}><td>${s.name}${s.active?'':' (inactive)'}</td><td>${fmt(s.ca)}</td><td>${fmt(s.net)}</td><td>${fmt(s.pertes)}</td><td>${s.sync?new Date(s.sync).toLocaleString('fr-FR'):'jamais'}</td></tr>`)}</table></div><button class="btn" style="margin-top:8px" onClick=${pdfOut}>Exporter en PDF</button></div>
- ${sid?h`<div class="card"><h3>Déclarer une perte</h3><select value=${loss.item} onChange=${e=>setLoss({...loss,item:e.target.value})}><option value="">Choisir un article</option>${items.map(i=>h`<option key=${i.id} value=${i.id}>${i.name} (${i.qty})</option>`)}</select><div class="row"><input inputMode="numeric" placeholder="Quantité" value=${loss.q} onChange=${e=>setLoss({...loss,q:e.target.value.replace(/\D/g,'')})}/><select value=${loss.r} onChange=${e=>setLoss({...loss,r:e.target.value})}><option value="casse">Casse</option><option value="perime">Périmé</option></select></div>
+ ${sid?h`${adm&&h`<${Codes} c=${c} sid=${sid} shop=${(D.shops.find(x=>x.id===sid)||{}).name||'Boutique'}/>`}<div class="card"><h3>Déclarer une perte</h3><select value=${loss.item} onChange=${e=>setLoss({...loss,item:e.target.value})}><option value="">Choisir un article</option>${items.map(i=>h`<option key=${i.id} value=${i.id}>${i.name} (${i.qty})</option>`)}</select><div class="row"><input inputMode="numeric" placeholder="Quantité" value=${loss.q} onChange=${e=>setLoss({...loss,q:e.target.value.replace(/\D/g,'')})}/><select value=${loss.r} onChange=${e=>setLoss({...loss,r:e.target.value})}><option value="casse">Casse</option><option value="perime">Périmé</option></select></div>
   <button class="btn" style="margin-top:8px" disabled=${bz||!loss.item||!+loss.q} onClick=${()=>run(async()=>{await api.loss(sid,loss.item,+loss.q,loss.r);setLoss({item:'',q:'',r:'casse'});window.dispatchEvent(new Event('online'))},'Perte enregistrée')}>Enregistrer la perte</button></div>
  <div class="card"><h3>Catégories des articles</h3>${!items.length&&h`<div class="lb">Aucun article.</div>`}${items.map(i=>h`<div class="row sp" key=${i.id}><span>${i.name}</span><input style="max-width:150px" list="cats" placeholder="Catégorie" defaultValue=${i.category||''} onBlur=${e=>{const x=e.target.value.trim();if(x!==(i.category||''))run(()=>api.setCategory(i.id,x),'Catégorie enregistrée')}}/></div>`)}<datalist id="cats">${['Alimentaire','Boissons','Hygiène','Électroménager','Habillement','Divers'].map(x=>h`<option key=${x} value=${x}></option>`)}</datalist></div>`:h`<div class="card lb">Choisis une boutique pour déclarer une perte ou classer ses articles.</div>`}</div>`}
 function Reports({c}){const{me,api,flash}=c;const[days,setDays]=useState(1),[file,setFile]=useState(null),[bz,setBz]=useState(false);
@@ -164,6 +191,8 @@ function makeApi(){
   dashItems:async s=>must(sb.from('items').select('id,name,qty,category').eq('shop_id',s).order('name')),
   loss:async(s,item,q,reason)=>{await must(sb.from('stock_movements').insert({id:crypto.randomUUID(),shop_id:s,item_id:item,delta:-q,reason}))},
   setCategory:async(id,v)=>{await must(sb.from('items').update({category:v||null}).eq('id',id))},
+  codes:async s=>must(sb.from('items').select('id,name,qty,product_code,is_active').eq('shop_id',s).order('name')),
+  setItem:async(id,patch)=>{const{error}=await sb.from('items').update(patch).eq('id',id);if(error)throw error},
   confirmWa:async id=>{const{error}=await sb.rpc('confirm_whatsapp',{p_id:id});if(error)throw error},
   myPhoto:async uid=>((await must(sb.from('profiles').select('photo').eq('id',uid).single())).photo||''),
   setPhoto:async(p,phone)=>{const{error}=await sb.rpc('set_photo',{p_photo:p,p_phone:phone||null});if(error)throw error},
@@ -269,7 +298,8 @@ function Cart({c}){const{S,up,flash}=c;const DK='zyqr-draft-'+((c.me&&c.me.uid)|
  const sold={};S.tx.forEach(x=>{if(x.t==='v'&&x.item)sold[x.item]=(sold[x.item]||0)+(x.qty||0)});
  const[ex,setEx]=useDraft(DK+'ex',[]),[hn,setHn]=useState(''),[hp,setHp]=useState(''),[hq,setHq]=useState('1'),[tt,setTt]=useDraft(DK+'tt',''),[cp,setCp]=useDraft(DK+'cp',''),[mo2,setMo2]=useDraft(DK+'mo2','mtn');
  const price=i=>(c.mgr||i.pmin>0)&&pr[i.id]!==undefined?+pr[i.id]:i.pu,lo=i=>c.mgr?0:(i.pmin>0?i.pmin:i.pu),lines=S.items.filter(i=>cart[i.id]>0),base=sum(lines,i=>price(i)*cart[i.id]),exTot=sum(ex,x=>x.p*x.q),total=base+exTot,due=tt?+tt:total,has=lines.length+ex.length>0;
- const addEx=()=>{if(!hn.trim()||!(+hp>0)||!(+hq>0))return setErr('Article hors liste : nom, prix et quantité requis.');setEx([...ex,{id:uid(),n:hn.trim(),p:+hp,q:+hq}]);setHn('');setHp('');setHq('1');setErr('')};
+ const[why,setWhy]=useState('');
+ const addEx=()=>{if(!why)return setErr('Hors liste : choisis un motif.');if(!hn.trim()||!(+hp>0)||!(+hq>0))return setErr('Article hors liste : nom, prix et quantité requis.');setEx([...ex,{id:uid(),n:hn.trim(),p:+hp,q:+hq,why}]);setWhy('');setHn('');setHp('');setHq('1');setErr('')};
  const found=S.items.filter(i=>i.n.toLowerCase().includes(q.trim().toLowerCase())).sort((a,b)=>(sold[b.id]||0)-(sold[a.id]||0)).slice(0,20);
  const list=[...lines,...found.filter(i=>!(cart[i.id]>0))];
  const set=(i,n)=>{n=Math.max(0,n);if(n>i.q){n=i.q;flash('Stock disponible : '+i.q)}setCart(o=>({...o,[i.id]:n}));setErr('')};
@@ -288,7 +318,7 @@ function Cart({c}){const{S,up,flash}=c;const DK='zyqr-draft-'+((c.me&&c.me.uid)|
   if(mode!=='credit'&&part>due)return setErr('Le montant saisi dépasse le total de '+fmt(due)+'.');const cash=split?(mode==='cash'?part:due-part):0;
   const detail=[...lines.map(i=>cart[i.id]+' × '+i.n),...ex.map(x=>x.q+' × '+x.n)].join(', '),ts=Date.now(),pay=mm?{phone,ref,acct:acc,verified:!!ref.trim()}:{};
   const txs=[...lines.map((i,k)=>{const amt=price(i)*cart[i.id]-red[k];return{id:uid(),t:'v',mode:pm,item:i.id,qty:cart[i.id],amt,lp:i.pu,m:i.pa>0?amt-i.pa*cart[i.id]:0,ts,seller,client:nm,note:pm==='credit'?detail:'',...pay}}),
-   ...ex.map(x=>({id:uid(),t:'v',mode:pm,qty:x.q,amt:x.p*x.q,m:0,ts,seller,client:nm,note:pm==='credit'?detail:x.q+' × '+x.n,...pay}))];
+   ...ex.map(x=>({id:uid(),t:'v',mode:pm,qty:x.q,amt:x.p*x.q,m:0,ts,seller,client:nm,note:(pm==='credit'?detail:x.q+' × '+x.n)+' · hors liste : '+(x.why||'non précisé'),...pay}))];
   const all=cash?splitCash(txs,cash):txs;
   up(s=>{let debts=s.debts;if(pm==='credit'){const owed=due-cash,ex=debts.find(d=>d.k==='c'&&d.name.toLowerCase()===nm.toLowerCase());
     debts=ex?debts.map(d=>d===ex?{...d,amt:d.amt+owed,days:0,detail}:d):[...debts,{id:uid(),k:'c',name:nm,detail,amt:owed,days:0,phone:''}]}
@@ -296,11 +326,12 @@ function Cart({c}){const{S,up,flash}=c;const DK='zyqr-draft-'+((c.me&&c.me.uid)|
   flash('Vente enregistrée : '+fmt(due));setCart({});setPr({});setEx([]);setTt('');setCp('');setQ('');setMode('cash');setClient('');setPhone('');setRef('')};
  const num=e=>e.target.value.replace(/\D/g,'');
  return h`<${F}>
+ <${ScanBox} c=${c} add=${x=>set(x,(cart[x.id]||0)+1)}/>
  <input placeholder="Rechercher un article" value=${q} onChange=${e=>setQ(e.target.value)} style="margin-bottom:10px"/>
  <div class="card">${!list.length&&h`<div class="lb">Aucun article. Ajoute-les dans Stocks.</div>`}${list.map(i=>{const n=cart[i.id]||0;return h`<div class="it" key=${i.id}><div class="f1"><b>${i.n}</b><div class="lb">${fmt(price(i))} · stock ${i.q}${i.pmin>0?' · min. '+fmt(i.pmin):''}</div>${n>0&&(c.mgr||i.pmin>0)&&h`<input aria-label="Prix unitaire convenu" inputMode="numeric" value=${pr[i.id]!==undefined?pr[i.id]:i.pu} onChange=${e=>setPr({...pr,[i.id]:num(e)})} style="width:110px;padding:6px;margin-top:4px"/>`}</div>
   ${n>0&&h`<button class="chip" aria-label="Retirer un" onClick=${()=>set(i,n-1)}>−</button><input aria-label="Quantité" inputMode="numeric" value=${n} onChange=${e=>set(i,+num(e)||0)} style="width:56px;text-align:center;padding:8px 4px"/>`}
   <button class="chip on" aria-label="Ajouter un" disabled=${i.q<=n} style=${i.q<=n?'opacity:.4':''} onClick=${()=>set(i,n+1)}>+</button></div>`})}</div>
- <div class="card"><label>Article hors liste</label><input placeholder="Nom" value=${hn} onChange=${e=>setHn(e.target.value)}/><div style="display:flex;gap:8px;margin-top:8px"><input inputMode="numeric" placeholder="Prix unitaire" value=${hp} onChange=${e=>setHp(num(e))}/><input inputMode="numeric" aria-label="Quantité hors liste" value=${hq} onChange=${e=>setHq(num(e))} style="width:70px"/><button class="chip on" onClick=${addEx}>Ajouter</button></div>
+ <div class="card"><label>Article hors liste</label><select aria-label="Motif hors liste" value=${why} onChange=${e=>{setWhy(e.target.value);setErr('')}}><option value="">Motif (obligatoire)</option>${['Sans étiquette','Article pas encore créé','Code illisible','Autre'].map(x=>h`<option key=${x} value=${x}>${x}</option>`)}</select><input placeholder="Nom" value=${hn} onChange=${e=>setHn(e.target.value)}/><div style="display:flex;gap:8px;margin-top:8px"><input inputMode="numeric" placeholder="Prix unitaire" value=${hp} onChange=${e=>setHp(num(e))}/><input inputMode="numeric" aria-label="Quantité hors liste" value=${hq} onChange=${e=>setHq(num(e))} style="width:70px"/><button class="chip on" onClick=${addEx}>Ajouter</button></div>
   ${ex.map(x=>h`<div class="it" key=${x.id}><div class="f1">${x.q} × ${x.n} · ${fmt(x.p*x.q)}</div><button class="chip" onClick=${()=>setEx(ex.filter(y=>y!==x))}>Retirer</button></div>`)}</div>
  ${has&&h`<div class="card"><label>Total convenu (facultatif)</label><input inputMode="numeric" placeholder=${total} value=${tt} onChange=${e=>setTt(num(e))}/><label>Mode de paiement</label><${Chips} o=${MODE_OPTS} v=${mode} f=${m=>{setMode(m);setCp('');setErr('')}}/>
   ${mode!=='credit'&&h`<label>Montant payé en ${MODES[mode]} (vide = tout)</label><input inputMode="numeric" placeholder=${due} value=${cp} onChange=${e=>{setCp(num(e));setErr('')}}/>
@@ -374,7 +405,7 @@ function Stocks({c}){const{S,up,flash}=c;const[q,setQ]=useState(''),[f,setF]=use
  ${L.map(i=>{const[l,cl]=st(i);
  return h`<div class="card" key=${i.id}><div class="row sp"><b>${i.n}</b><span class=${'bdg '+cl}>${l}</span></div><div class="lb" style="margin:4px 0 10px">En stock : <b style="color:var(--tx)">${i.q}</b> · Seuil min. : ${i.min} · ${fmt(i.pu)}</div>${c.mgr&&h`<${Rs} c=${c} i=${i}/>`}</div>`})}
  ${!L.length&&h`<div class="card lb">${S.items.length?'Aucun article trouvé.':'Aucun article pour l’instant. Ajoute le premier avec le bouton ci-dessous.'}</div>`}
- ${c.mgr&&h`<button class="btn nv" onClick=${()=>setM(true)}>+ Ajouter / Ajuster un stock</button>`}${m&&h`<${SAdj}/>`}<//>`}
+ ${c.mgr&&h`<button class="btn nv" onClick=${()=>setM(true)}>+ Ajouter / Ajuster un stock</button>`}${m&&h`<${SAdj}/>`}${c.mgr&&c.me&&h`<${Codes} c=${c} sid=${c.me.shop_id} shop=${S.shop}/>`}<//>`}
 
 function Pay({c,d,x}){const[a,setA]=useState(String(d.amt)),[md,setMd]=useState('cash');
  const go=()=>{const n=Math.min(+a,d.amt);if(!(n>0))return c.flash('Saisissez un montant');const acc=c.S.accts.find(z=>z.on&&z.op===md);if(md!=='cash'&&!acc)return c.flash('Aucun compte '+MODES[md]+' actif');
