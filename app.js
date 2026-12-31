@@ -33,7 +33,7 @@ const BrL=({m,t})=>h`<span class="bl"><${Br} m=${m}/>${t||MODES[m]}</span>`;
 const MODE_OPTS=[['cash','Espèces'],['mtn',h`<${BrL} m="mtn"/>`],['om',h`<${BrL} m="om"/>`],['credit','À crédit (Dette)']];
 
 const EMPTY={read:[],items:[],fond:0,goal:0,counted:null,sellers:['Patron'],set:{reqPhone:true,reqRef:false},accts:[],tx:[],debts:[]};
-const VER='2.13';const SUPPORT='';
+const VER='2.14';const SUPPORT='';
 const SB_URL='https://dgqmucserptxhlspixdd.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncW11Y3NlcnB0eGhsc3BpeGRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczMjY0MTMsImV4cCI6MjExMjkwMjQxM30.ei8zYcTB8StkalkriTGkCidjsib0KuDxlxCH1GMqkVg';
 const digits=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===9)d='237'+d;return d};
 const genCode=()=>String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);
@@ -86,7 +86,7 @@ function makePdf(title,lines){const pages=[];for(let i=0;i<lines.length;i+=60)pa
 // Identifiants produit, scan et etiquettes QR
 function ScanBox({c,add}){const{S,flash}=c;const[v,setV]=useState(''),[msg,setMsg]=useState(''),[last,setLast]=useState(null),[cam,setCam]=useState(false);const vid=useRef(null),seen=useRef({}),fnd=useRef(null);
  fnd.current=raw=>{const code=String(raw).trim().toUpperCase().replace(/^ZYQR:/,'');if(!code)return;const t=Date.now();if(seen.current[code]&&t-seen.current[code]<1800){seen.current[code]=t;return}seen.current[code]=t;
-  const i=S.items.find(x=>x.code===code);if(!i){setLast(null);setMsg('Code inconnu : '+code+'. Vérifie l’étiquette, ou vends en « hors liste » avec un motif.');return}
+  const same=S.items.filter(x=>x.code&&(x.code.endsWith('-'+code)||x.n.toUpperCase()===code)),i=S.items.find(x=>x.code===code)||(same.length===1?same[0]:null);if(!i){setLast(null);setMsg('Code inconnu : '+code+'. Vérifie l’étiquette, ou vends en « hors liste » avec un motif.');return}
   if(i.on===false){setLast(null);setMsg('Article inactif : '+i.n);return}
   if(!(i.q>0)){setLast(null);setMsg('Rupture de stock : '+i.n);return}
   setMsg('');setLast(i.id);setV('');add(i);if(navigator.vibrate)navigator.vibrate(60)};
@@ -94,12 +94,13 @@ function ScanBox({c,add}){const{S,flash}=c;const[v,setV]=useState(''),[msg,setMs
    const loop=async()=>{if(!on)return;try{const r=await d.detect(vid.current);if(r[0])fnd.current(r[0].rawValue)}catch(e){}tm=setTimeout(loop,300)};loop()}catch(e){flash('Caméra indisponible : saisis le code');setCam(false)}})();
   return()=>{on=false;clearTimeout(tm);if(stream)stream.getTracks().forEach(x=>x.stop())}},[cam]);
  const i=S.items.find(x=>x.id===last);
- return h`<div class="card scan"><label>Identifiant / Scan QR</label><div class="row"><input autocapitalize="characters" placeholder="Ex. KND-HUL4K-7" value=${v} onChange=${e=>setV(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'){seen.current={};fnd.current(v)}}}/><button class="btn sm" onClick=${()=>{seen.current={};fnd.current(v)}}>Ajouter</button></div>
+ return h`<div class="card scan"><label>Identifiant / Scan QR</label><div class="row"><input list="zcodes" autocapitalize="characters" placeholder="Nom ou code du produit" value=${v} onChange=${e=>setV(e.target.value)} onKeyDown=${e=>{if(e.key==='Enter'){seen.current={};fnd.current(v)}}}/><button class="btn sm" onClick=${()=>{seen.current={};fnd.current(v)}}>Ajouter</button></div>
  ${'BarcodeDetector'in window&&h`<button class="chip" onClick=${()=>setCam(!cam)}>${cam?'Fermer la caméra':'Scanner avec la caméra'}</button>`}${cam&&h`<video ref=${vid} muted playsInline></video>`}
+ <datalist id="zcodes">${S.items.filter(x=>x.code&&x.on!==false).map(x=>h`<option key=${x.id} value=${x.code}>${x.n} · ${fmt(x.pu)}</option>`)}</datalist>
  ${msg&&h`<div class="er" role="alert">${msg}</div>`}${i&&h`<div class="lb">Ajouté : <b>${i.n}</b> · ${fmt(i.pu)} · stock ${i.q}${i.q<=i.min?' · stock faible':''}</div>`}</div>`}
-function labelsPdf(list,shop){const pages=[];for(let p=0;p<list.length;p+=21){let s='';list.slice(p,p+21).forEach((it,k)=>{const x=28+(k%3)*180,y=842-28-Math.floor(k/3)*112;const q=qrcode(0,'M');q.addData('ZYQR:'+it.product_code);q.make();const n=q.getModuleCount(),u=66/n;
-   s+=x+' '+(y-111)+' 174 111 re S ';for(let r=0;r<n;r++)for(let col=0;col<n;col++)if(q.isDark(r,col))s+=(x+54+col*u).toFixed(2)+' '+(y-20-(r+1)*u).toFixed(2)+' '+u.toFixed(2)+' '+u.toFixed(2)+' re f ';
-   const t=(txt,dy,sz)=>{s+='BT /F1 '+sz+' Tf '+(x+87-txt.length*sz*0.3).toFixed(1)+' '+(y-dy)+' Td ('+pdfText(txt)+') Tj ET '};t(shop.slice(0,28),13,8);t(it.product_code,97,10);t(it.name.slice(0,30),106,8)});pages.push(s)}
+function labelsPdf(list,shop){const pages=[];for(let p=0;p<list.length;p+=21){let s='';list.slice(p,p+21).forEach((it,k)=>{const x=28+(k%3)*180,y=842-28-Math.floor(k/3)*112;const q=qrcode(0,'M');q.addData('ZYQR:'+it.product_code);q.make();const n=q.getModuleCount(),u=60/n;
+   s+=x+' '+(y-111)+' 174 111 re S ';for(let r=0;r<n;r++)for(let col=0;col<n;col++)if(q.isDark(r,col))s+=(x+57+col*u).toFixed(2)+' '+(y-20-(r+1)*u).toFixed(2)+' '+u.toFixed(2)+' '+u.toFixed(2)+' re f ';
+   const t=(txt,dy,sz)=>{s+='BT /F1 '+sz+' Tf '+(x+87-txt.length*sz*0.3).toFixed(1)+' '+(y-dy)+' Td ('+pdfText(txt)+') Tj ET '};const L=[''];it.name.split(/\s+/).forEach(w=>{const c=L[L.length-1];if(c&&(c+' '+w).length>32)L.push(w);else L[L.length-1]=c?c+' '+w:w});t(shop.slice(0,28),13,8);t(it.product_code,90,it.product_code.length>18?8.5:10);L.slice(0,2).forEach((l,j)=>t(l.slice(0,32),99+j*8,7.5))});pages.push(s)}
  return new Blob([pdfDoc(pages)],{type:'application/pdf'})}
 function Codes({c,sid,shop}){const{api,flash}=c;const[L,setL]=useState(null),[open,setOpen]=useState(false),[many,setMany]=useState(false);
  const load=async()=>{try{setL(await api.codes(sid))}catch(e){flash('Codes indisponibles : vérifie ta connexion')}};useEffect(()=>{setL(null);if(open)load()},[open,sid]);
